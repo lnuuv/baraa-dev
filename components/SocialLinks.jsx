@@ -1,23 +1,47 @@
 import { site, whatsappLink } from "@/config/site";
 import { InstagramIcon, MailIcon, SnapchatIcon, WhatsAppIcon } from "./Icons";
 
+// Each logo sits on its brand colour, the way the apps show them.
 const items = () => [
-  { label: "Email", detail: site.email, href: `mailto:${site.email}`, Icon: MailIcon },
-  { label: "WhatsApp", detail: site.whatsappDisplay, href: whatsappLink(), Icon: WhatsAppIcon, external: true },
-  { label: "Instagram", detail: "@_lnuuv", href: site.instagram, Icon: InstagramIcon, external: true },
-  { label: "Snapchat", detail: "@l_nuuv", href: site.snapchat, Icon: SnapchatIcon, external: true },
+  { label: "Email", detail: site.email, href: `mailto:${site.email}`, Icon: MailIcon, bg: "#ffffff", fg: "#ea4335" },
+  { label: "WhatsApp", detail: site.whatsappDisplay, href: whatsappLink(), Icon: WhatsAppIcon, bg: "#25d366", fg: "#ffffff", external: true },
+  {
+    label: "Instagram",
+    detail: "@_lnuuv",
+    href: site.instagram,
+    Icon: InstagramIcon,
+    bg: "radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285aeb 90%)",
+    fg: "#ffffff",
+    external: true,
+  },
+  {
+    label: "Snapchat",
+    detail: "@l_nuuv",
+    href: site.snapchat,
+    Icon: SnapchatIcon,
+    bg: "#fffc00",
+    fg: "#ffffff",
+    iconProps: { stroke: "#000", strokeWidth: 0.9, strokeLinejoin: "round" },
+    external: true,
+  },
 ];
 
-/** `detailed` shows the handle next to each icon (contact section); otherwise icons only (footer). */
+/** `detailed` adds the handle beside each logo (contact section); otherwise logos only (footer). */
 export default function SocialLinks({ detailed = false }) {
   return (
     <ul className={`socials ${detailed ? "socials-detailed" : ""}`}>
-      {items().map(({ label, detail, href, Icon, external }) => (
+      {items().map(({ label, detail, href, Icon, bg, fg, iconProps, external }) => (
         <li key={label}>
-          <a href={href} {...(external ? { target: "_blank", rel: "noreferrer" } : {})} aria-label={detailed ? undefined : `${label}: ${detail}${external ? " (opens in a new tab)" : ""}`}>
-            <Icon width="22" height="22" />
+          <a
+            href={href}
+            {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
+            aria-label={detailed ? undefined : `${label}: ${detail}${external ? " (opens in a new tab)" : ""}`}
+          >
+            <span className="badge" style={{ background: bg, color: fg }}>
+              <Icon width="22" height="22" {...iconProps} />
+            </span>
             {detailed && (
-              <span>
+              <span className="s-text">
                 <strong>{label}</strong>
                 <small dir="ltr">{detail}</small>
               </span>

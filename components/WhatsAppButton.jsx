@@ -1,7 +1,7 @@
 import { site, whatsappLink } from "@/config/site";
 import { WhatsAppIcon } from "./Icons";
 
-/** Floating WhatsApp button, fixed to the corner on every screen. A plain link, so it works without JavaScript. */
+/** Small floating WhatsApp circle, fixed to the corner. A plain link, so it works without JavaScript. */
 export default function WhatsAppButton() {
   return (
     <a
@@ -12,7 +12,6 @@ export default function WhatsAppButton() {
       aria-label={`Chat with Albaraa on WhatsApp, ${site.whatsappDisplay} (opens in a new tab)`}
     >
       <WhatsAppIcon width="30" height="30" />
-      <span className="wa-label">WhatsApp</span>
     </a>
   );
 }
