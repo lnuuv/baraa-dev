@@ -10,7 +10,7 @@ npm run lint
 ```
 
 ## Things to fill in
-- `config/site.js` — **replace the placeholder email** (and optionally add `whatsapp`). Until then, "Send by email" stays disabled and a notice shows. Confirm the Arabic spelling of the name there too.
+- `config/site.js` — email, WhatsApp number, Instagram and Snapchat live here. Contact-form messages are delivered to that email through FormSubmit. **The first message ever sent makes FormSubmit email an activation link to that inbox: send a test message after deploying and click it (check spam), or later messages are not delivered.** Confirm the Arabic spelling of the name too.
 - `public/projects/marj-al-hamam.jpg` and `am-agency.jpg` — run `npm run capture` on a machine with internet (needs `npx playwright install chromium` once). Until those files exist, honest text title cards are shown instead.
 - `content/projects.js` — project copy. Add only confirmed facts. Add the AM Agency stack once known.
 

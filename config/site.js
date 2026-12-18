@@ -1,16 +1,16 @@
 /**
- * The one place to edit contact details.
- *
- * !! REPLACE `email` BEFORE PUBLISHING !!
- * The address below is a deliberate placeholder (".invalid" can never receive mail).
- * While it is in place, the site shows a notice and keeps "Send by email" disabled.
+ * The one place to edit contact details. Everything on the site reads from here.
  */
 export const site = {
   name: "Albaraa Ammar",
   arabicName: "البراء عمّار", // confirm this spelling
-  email: "replace-me@example.invalid",
-  whatsapp: "", // international format, digits only, e.g. "9627XXXXXXXX". Empty = hidden.
+  email: "bammar092@gmail.com", // contact-form messages are delivered here
+  whatsapp: "962797344814", // international format, digits only (0797344814 → +962 79 734 4814)
+  whatsappDisplay: "+962 79 734 4814",
+  instagram: "https://www.instagram.com/_lnuuv/",
+  snapchat: "https://www.snapchat.com/@l_nuuv",
   url: "", // the final public address, once there is one
 };
 
-export const emailIsPlaceholder = site.email.endsWith(".invalid");
+export const whatsappLink = (text = "") =>
+  `https://wa.me/${site.whatsapp}${text ? `?text=${encodeURIComponent(text)}` : ""}`;

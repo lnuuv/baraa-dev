@@ -4,6 +4,8 @@ import HillsideFlat from "@/components/HillsideFlat";
 import Motion from "@/components/Motion";
 import ProjectPreview from "@/components/ProjectPreview";
 import ContactForm from "@/components/ContactForm";
+import SocialLinks from "@/components/SocialLinks";
+import WhatsAppButton from "@/components/WhatsAppButton";
 import { projects } from "@/content/projects";
 import { site } from "@/config/site";
 
@@ -118,13 +120,19 @@ export default function Home() {
             <p>Tell me what you do and what you need. A few lines is enough to start.</p>
           </header>
           <ContactForm />
+          <div className="direct">
+            <h3>Or reach me directly</h3>
+            <SocialLinks detailed />
+          </div>
         </section>
       </main>
       <footer className="footer">
         <p className="footer-ar" lang="ar" dir="rtl">{site.arabicName}</p>
         <p>© {new Date().getFullYear()} {site.name} · Jordan</p>
+        <SocialLinks />
         <a href="#top">Back to the hillside ↑</a>
       </footer>
+      <WhatsAppButton />
       <Motion />
     </>
   );
