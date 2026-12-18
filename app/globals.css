@@ -61,7 +61,7 @@
   .flat { transition: opacity .6s; }
   .is-3d .flat { opacity: 0; }
   .is-flat .stage-canvas { opacity: 0; }
-  .stage-canvas { transition: opacity .6s; }
+  .stage-canvas { transition: opacity .6s; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 26%); mask-image: linear-gradient(to bottom, transparent 0, #000 26%); }
   .signs { position: absolute; inset: 0; pointer-events: none; }
   .sign { pointer-events: auto; position: absolute; left: 0; top: 0; display: grid; padding: .4rem .8rem .5rem; background: var(--deep); border: 1px solid var(--light); border-radius: .25rem; color: var(--stone); line-height: 1.2; white-space: nowrap; }
   .sign small { font-size: .72rem; color: var(--light); }
