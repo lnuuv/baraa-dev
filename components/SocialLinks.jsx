@@ -2,11 +2,11 @@ import { site, whatsappLink } from "@/config/site";
 import { InstagramIcon, MailIcon, SnapchatIcon, WhatsAppIcon } from "./Icons";
 
 // Each logo sits on its brand colour, the way the apps show them.
-const items = () => [
-  { label: "Email", detail: site.email, href: `mailto:${site.email}`, Icon: MailIcon, bg: "#ffffff", fg: "#ea4335" },
-  { label: "WhatsApp", detail: site.whatsappDisplay, href: whatsappLink(), Icon: WhatsAppIcon, bg: "#25d366", fg: "#ffffff", external: true },
+const items = (t) => [
+  { label: t.email, detail: site.email, href: `mailto:${site.email}`, Icon: MailIcon, bg: "#ffffff", fg: "#ea4335" },
+  { label: t.whatsapp, detail: site.whatsappDisplay, href: whatsappLink(), Icon: WhatsAppIcon, bg: "#25d366", fg: "#ffffff", external: true },
   {
-    label: "Instagram",
+    label: t.instagram,
     detail: "@_lnuuv",
     href: site.instagram,
     Icon: InstagramIcon,
@@ -15,7 +15,7 @@ const items = () => [
     external: true,
   },
   {
-    label: "Snapchat",
+    label: t.snapchat,
     detail: "@l_nuuv",
     href: site.snapchat,
     Icon: SnapchatIcon,
@@ -27,15 +27,15 @@ const items = () => [
 ];
 
 /** `detailed` adds the handle beside each logo (contact section); otherwise logos only (footer). */
-export default function SocialLinks({ detailed = false }) {
+export default function SocialLinks({ t, detailed = false }) {
   return (
     <ul className={`socials ${detailed ? "socials-detailed" : ""}`}>
-      {items().map(({ label, detail, href, Icon, bg, fg, iconProps, external }) => (
-        <li key={label}>
+      {items(t).map(({ label, detail, href, Icon, bg, fg, iconProps, external }) => (
+        <li key={href}>
           <a
             href={href}
             {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
-            aria-label={detailed ? undefined : `${label}: ${detail}${external ? " (opens in a new tab)" : ""}`}
+            aria-label={detailed ? undefined : `${label}: ${detail}${external ? ` ${t.newTab}` : ""}`}
           >
             <span className="badge" style={{ background: bg, color: fg }}>
               <Icon width="22" height="22" {...iconProps} />
@@ -43,7 +43,7 @@ export default function SocialLinks({ detailed = false }) {
             {detailed && (
               <span className="s-text">
                 <strong>{label}</strong>
-                <small dir="ltr">{detail}</small>
+                <small><bdi dir="ltr">{detail}</bdi></small>
               </span>
             )}
           </a>

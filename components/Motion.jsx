@@ -19,7 +19,7 @@ export default function Motion() {
         ScrollTrigger.create({ trigger: el, start: "top 70%", onEnter: () => el.classList.add("on"), onLeaveBack: () => el.classList.remove("on") });
         el.classList.remove("on");
       });
-      gsap.from(".steps-line", { scaleX: 0, transformOrigin: "left", ease: "none", scrollTrigger: { trigger: ".steps", start: "top 85%", end: "bottom 55%", scrub: true } });
+      gsap.from(".steps-line", { scaleX: 0, transformOrigin: document.dir === "rtl" ? "right" : "left", ease: "none", scrollTrigger: { trigger: ".steps", start: "top 85%", end: "bottom 55%", scrub: true } });
       return () => document.querySelectorAll(".floor").forEach((el) => el.classList.add("on"));
     });
   });

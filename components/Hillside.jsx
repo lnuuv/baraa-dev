@@ -23,7 +23,7 @@ function canUseWebGL() {
 }
 
 /** `children` is the server-rendered flat drawing. 3D is layered on top when it can be. */
-export default function Hillside({ children }) {
+export default function Hillside({ children, labels: text, ui }) {
   const root = useRef(null);
   const labels = useRef({});
   const [supported, setSupported] = useState(false);
@@ -58,7 +58,7 @@ export default function Hillside({ children }) {
           </Boundary>
         </div>
       )}
-      <nav className="signs" aria-label="Places on the hillside">
+      <nav className="signs" aria-label={ui.aria}>
         {landmarks.map((b) => (
           <a
             key={b.id}
@@ -71,14 +71,14 @@ export default function Hillside({ children }) {
             onFocus={() => setActive(b.id)}
             onBlur={() => setActive(null)}
           >
-            <small>{b.note}</small>
-            <span>{b.label}</span>
+            <small>{text[b.id].note}</small>
+            <span>{text[b.id].label}</span>
           </a>
         ))}
       </nav>
       {supported && (
         <button type="button" className="view-toggle" aria-pressed={!wants3d} onClick={() => { setWants3d((v) => !v); setReady(false); }}>
-          {wants3d ? "Switch to flat view" : "Switch to 3D view"}
+          {wants3d ? ui.flat : ui.threeD}
         </button>
       )}
     </div>

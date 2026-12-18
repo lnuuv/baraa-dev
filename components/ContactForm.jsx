@@ -2,13 +2,12 @@
 import { useState } from "react";
 import { site, whatsappLink } from "@/config/site";
 
-const needs = ["A first website", "A better website", "A web application", "Something else"];
-
 // FormSubmit forwards the message straight to the inbox in config/site.js.
 // The first message ever sent makes FormSubmit email an activation link to that inbox.
 const ENDPOINT = `https://formsubmit.co/ajax/${site.email}`;
 
-export default function ContactForm() {
+export default function ContactForm({ t }) {
+  const needs = t.needs;
   const [data, setData] = useState({ name: "", contact: "", need: needs[0], message: "" });
   const [state, setState] = useState("idle"); // idle | sending | sent | failed
   const [error, setError] = useState("");
@@ -18,7 +17,7 @@ export default function ContactForm() {
     if (state !== "sending") setState("idle");
   };
   const glow = [data.name.trim(), data.contact.trim(), data.message.trim().length > 20].filter(Boolean).length;
-  const text = `Hello Albaraa,\n\n${data.message.trim()}\n\nWhat I need: ${data.need}\nMy name: ${data.name.trim()}\nHow to reach me: ${data.contact.trim()}`;
+  const text = `${t.textHello}\n\n${data.message.trim()}\n\n${t.textNeed}: ${data.need}\n${t.textName}: ${data.name.trim()}\n${t.textReach}: ${data.contact.trim()}`;
 
   const firstMissing = () => (!data.name.trim() ? "name" : !data.contact.trim() ? "reach" : !data.message.trim() ? "message" : "");
 
@@ -27,7 +26,7 @@ export default function ContactForm() {
     if (state === "sending") return;
     const missing = firstMissing();
     if (missing) {
-      setError("Please fill in your name, a way to reach you, and a short message.");
+      setError(t.missing);
       document.getElementById(missing).focus();
       return;
     }
@@ -42,7 +41,7 @@ export default function ContactForm() {
           ...(data.contact.includes("@") ? { email: data.contact.trim() } : {}),
           need: data.need,
           message: data.message.trim(),
-          _subject: `New project enquiry from ${data.name.trim()}`,
+          _subject: `${t.subject} ${data.name.trim()}`,
           _template: "table",
           _captcha: "false",
           _honey: "",
@@ -62,19 +61,19 @@ export default function ContactForm() {
       await navigator.clipboard.writeText(text);
       setError("");
     } catch {
-      setError("Copying is blocked in this browser. Select your text and copy it manually.");
+      setError(t.copyBlocked);
     }
   };
 
   return (
     <div className="contact-grid">
       <form onSubmit={submit} noValidate>
-        <label htmlFor="name">Your name</label>
-        <input id="name" name="name" autoComplete="name" required value={data.name} onChange={set("name")} />
-        <label htmlFor="reach">Email or phone, so I can reply</label>
-        <input id="reach" name="contact" autoComplete="email" required value={data.contact} onChange={set("contact")} />
+        <label htmlFor="name">{t.name}</label>
+        <input id="name" name="name" dir="auto" autoComplete="name" required value={data.name} onChange={set("name")} />
+        <label htmlFor="reach">{t.reach}</label>
+        <input id="reach" name="contact" dir="auto" autoComplete="email" required value={data.contact} onChange={set("contact")} />
         <fieldset>
-          <legend>What do you need?</legend>
+          <legend>{t.need}</legend>
           {needs.map((n) => (
             <label key={n} className="chip">
               <input type="radio" name="need" value={n} checked={data.need === n} onChange={set("need")} />
@@ -82,29 +81,31 @@ export default function ContactForm() {
             </label>
           ))}
         </fieldset>
-        <label htmlFor="message">About your business or idea</label>
-        <textarea id="message" name="message" rows={5} required value={data.message} onChange={set("message")} />
+        <label htmlFor="message">{t.message}</label>
+        <textarea id="message" name="message" dir="auto" rows={5} required value={data.message} onChange={set("message")} />
         <p role="alert" className="error">{error}</p>
         <div className="actions">
-          <button type="submit" className="btn" disabled={state === "sending"}>{state === "sending" ? "Sending…" : "Send message"}</button>
-          <a className="btn btn-ghost" href={whatsappLink(text)} target="_blank" rel="noreferrer">Send on WhatsApp</a>
+          <button type="submit" className="btn" disabled={state === "sending"}>{state === "sending" ? t.sending : t.send}</button>
+          <a className="btn btn-ghost" href={whatsappLink(text)} target="_blank" rel="noreferrer">{t.whatsapp}</a>
         </div>
         <div role="status" className="status">
-          {state === "sent" && <p>Thank you. Your message is on its way to me, and I’ll reply soon.</p>}
+          {state === "sent" && <p>{t.sent}</p>}
           {state === "failed" && (
             <p className="failed">
-              That didn’t go through. Please <a href={`mailto:${site.email}?subject=${encodeURIComponent("Project enquiry")}&body=${encodeURIComponent(text)}`}>send it by email</a>, use WhatsApp above,{" "}
-              <button type="button" className="linklike" onClick={copy}>or copy your message</button>.
+              {t.failedA}{" "}
+              <a href={`mailto:${site.email}?subject=${encodeURIComponent(t.mailSubject)}&body=${encodeURIComponent(text)}`}>{t.failedEmail}</a>
+              {t.failedB}{" "}
+              <button type="button" className="linklike" onClick={copy}>{t.failedCopy}</button>.
             </p>
           )}
         </div>
         <noscript>
-          <p>Prefer email? Write to <a href={`mailto:${site.email}`}>{site.email}</a>.</p>
+          <p>{t.noscript} <a href={`mailto:${site.email}`}>{site.email}</a>.</p>
         </noscript>
       </form>
       <div className="lamp" data-glow={glow} aria-hidden="true">
         <div className="lamp-window"><i /><i /><i /><i /></div>
-        <p>{glow === 0 ? "Your window is dark." : glow < 3 ? "Warming up…" : "Lights on."}</p>
+        <p>{t.lamp[glow === 0 ? 0 : glow < 3 ? 1 : 2]}</p>
       </div>
     </div>
   );
