@@ -1,8 +1,8 @@
 // Saves real screenshots of the two live projects. Run on a machine with internet:
 //   npx playwright install chromium   (once)
-//   npm run capture
+//   npm run capture          (Node 22.18+ reads the TypeScript data file directly)
 import { chromium } from "playwright";
-import { projects } from "../content/projects.js";
+import { projects } from "../content/projects.ts";
 
 const browser = await chromium.launch();
 for (const p of projects) {
@@ -11,10 +11,10 @@ for (const p of projects) {
     const res = await page.goto(p.url, { waitUntil: "networkidle", timeout: 90000 });
     if (!res?.ok()) throw new Error(`HTTP ${res?.status()}`);
     await page.waitForTimeout(3000); // let 3D models and fonts settle
-    await page.screenshot({ path: `public${p.screenshot}`, type: "jpeg", quality: 85 });
-    console.log(`saved public${p.screenshot} — check it looks right`);
+    await page.screenshot({ path: `public${p.image.src}`, type: "jpeg", quality: 85 });
+    console.log(`saved public${p.image.src} — check it looks right`);
   } catch (e) {
-    console.error(`could not capture ${p.name}: ${e.message}`);
+    console.error(`could not capture ${p.text.en.name}: ${e.message}`);
     process.exitCode = 1;
   }
   await page.close();
