@@ -14,6 +14,10 @@ export default function Motion() {
       gsap.utils.toArray("[data-reveal]").forEach((el) => {
         gsap.from(el, { y: 36, autoAlpha: 0, duration: 0.8, ease: "power3.out", scrollTrigger: { trigger: el, start: "top 88%", once: true } });
       });
+      // the info card under each site starts low and rises until it settles on the site
+      gsap.utils.toArray(".case-card").forEach((el) => {
+        gsap.fromTo(el, { y: () => (window.innerWidth < 760 ? 90 : 190) }, { y: 0, ease: "none", immediateRender: true, scrollTrigger: { trigger: el.closest(".case"), start: "top 55%", end: "top 5%", scrub: 0.4, invalidateOnRefresh: true } });
+      });
       // each floor of the services building switches its lamp on as you reach it
       gsap.utils.toArray(".floor").forEach((el) => {
         ScrollTrigger.create({ trigger: el, start: "top 70%", onEnter: () => el.classList.add("on"), onLeaveBack: () => el.classList.remove("on") });

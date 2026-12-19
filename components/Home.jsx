@@ -53,32 +53,38 @@ export default function Home({ lang }) {
             return (
               <article key={p.id} id={p.id} className="case" data-reveal aria-labelledby={`${p.id}-title`}>
                 <ProjectPreview project={p} lang={lang} t={t} />
-                <div className="case-text">
-                  <p className="kind">{t.work.project} {ar ? i + 1 : i + 1} · {x.kind}</p>
-                  <h3 id={`${p.id}-title`}>{x.name}</h3>
-                  <p className="summary">{x.summary}</p>
-                  <dl>
-                    <dt>{t.work.myPart}</dt>
-                    <dd>{x.role}</dd>
-                    <dt>{t.work.inside}</dt>
-                    <dd><ul>{x.highlights.map((h) => <li key={h}>{h}</li>)}</ul></dd>
+                <div className="case-body">
+                  <aside className="case-card" aria-label={t.work.toolsHeading}>
+                    <dl>
+                      <dt>{t.work.myPart}</dt>
+                      <dd>{x.role}</dd>
+                      <dt>{t.work.builtWith}</dt>
+                      <dd>
+                        {p.stack.length > 0 ? (
+                          <ul className="tags" dir="ltr">{p.stack.map((s) => <li key={s}>{s}</li>)}</ul>
+                        ) : (
+                          t.work.notListed
+                        )}
+                      </dd>
+                    </dl>
+                  </aside>
+                  <div className="case-text">
+                    <p className="kind">{t.work.project} {i + 1} · {x.kind}</p>
+                    <h3 id={`${p.id}-title`}>{x.name}</h3>
+                    <p className="summary">{x.summary}</p>
+                    <h4>{t.work.inside}</h4>
+                    <ul className="inside">{x.highlights.map((h) => <li key={h}>{h}</li>)}</ul>
                     {x.context && (
                       <>
-                        <dt>{t.work.challenge}</dt>
-                        <dd>{x.context}</dd>
+                        <h4>{t.work.challenge}</h4>
+                        <p className="context">{x.context}</p>
                       </>
                     )}
-                    {p.stack.length > 0 && (
-                      <>
-                        <dt>{t.work.builtWith}</dt>
-                        <dd><ul className="tags" dir="ltr">{p.stack.map((s) => <li key={s}>{s}</li>)}</ul></dd>
-                      </>
-                    )}
-                  </dl>
-                  <a className="btn" href={p.url} target="_blank" rel="noreferrer">
-                    {t.work.visit} <span aria-hidden="true">↗</span>
-                    <span className="sr-only">{t.work.newTab}</span>
-                  </a>
+                    <a className="btn" href={p.url} target="_blank" rel="noreferrer">
+                      {t.work.visit} <span aria-hidden="true">↗</span>
+                      <span className="sr-only">{t.work.newTab}</span>
+                    </a>
+                  </div>
                 </div>
               </article>
             );
