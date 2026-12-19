@@ -102,29 +102,26 @@
   .site-bar { display: flex; align-items: center; gap: .4rem; padding: .7rem 1.1rem; background: var(--deep); color: var(--stone); border-radius: clamp(1.25rem, 3.5vw, 2.5rem) clamp(1.25rem, 3.5vw, 2.5rem) 0 0; font-size: .8rem; }
   .site-bar i { width: .65rem; height: .65rem; border-radius: 50%; background: #5b5790; }
   .site-bar span { margin-inline-start: .6rem; overflow-wrap: anywhere; }
-  .site-body { position: relative; overflow: hidden; aspect-ratio: 16 / 7.5; background: var(--deep); border-radius: 0 0 clamp(1.25rem, 3.5vw, 2.5rem) clamp(1.25rem, 3.5vw, 2.5rem); }
-  .site-body img { object-fit: cover; }
-  .site-body .site-back { filter: blur(28px) saturate(1.25) brightness(.8); scale: 1.3; }
-  .site-body .site-front { object-fit: contain; }
-  .site-body .card { position: absolute; inset: 0; }
+  .site-body { position: relative; overflow: hidden; aspect-ratio: 16 / 8.5; background: #fff; border-radius: 0 0 clamp(1.25rem, 3.5vw, 2.5rem) clamp(1.25rem, 3.5vw, 2.5rem); }
+  .site-live { position: absolute; inset: 0; overflow: hidden; pointer-events: none; user-select: none; }
+  .site-live iframe { position: absolute; top: 0; left: 0; width: 1280px; height: 700px; border: 0; background: #fff; transform-origin: 0 0; pointer-events: none; }
   .expand { position: absolute; top: clamp(.7rem, 2vw, 1.3rem); right: clamp(.7rem, 2vw, 1.3rem); z-index: 2; display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .4rem 1.1rem; border: 2px solid var(--stone); border-radius: 3rem; background: rgb(18 18 47 / .82); color: var(--stone); font-weight: 650; cursor: pointer; backdrop-filter: blur(6px); transition: background-color .2s, color .2s, scale .2s; }
   .expand:hover { background: var(--lamp); border-color: var(--lamp); color: var(--ink); scale: 1.04; }
   .expand:focus-visible { outline-color: var(--lamp); }
 
-  /* below the site: the info card rises with the scroll and settles on the site's bottom edge */
-  .case-body { position: relative; z-index: 1; display: grid; gap: clamp(1.5rem, 4vw, 3rem); align-items: start; margin-top: .8rem; }
-  .case-card { position: relative; z-index: 2; margin-inline: clamp(.75rem, 2vw, 1.5rem); padding: clamp(1.4rem, 2.5vw, 2rem); background: var(--night); color: var(--stone); border-radius: 2.2rem 2.2rem .5rem .5rem; box-shadow: 0 1.2rem 2.5rem -1rem rgb(18 18 47 / .55); border-top: 4px solid var(--lamp); }
-  .case-card dt { font: 700 1.05rem var(--display); color: #ffd596; margin-top: 1rem; }
+  /* the info card: starts below the site, rises with the scroll and settles on the site's top edge */
+  .case-stage { position: relative; }
+  .case-card { position: relative; z-index: 2; margin: .8rem clamp(.75rem, 2vw, 1.5rem) 0; padding: clamp(1.4rem, 2.5vw, 2rem); background: var(--night); color: var(--stone); border-radius: 2.2rem 2.2rem .5rem .5rem; box-shadow: 0 1.2rem 2.5rem -1rem rgb(18 18 47 / .55); border-top: 4px solid var(--lamp); }
+  .case-card .kind { color: #9fe3cd; margin-bottom: 1rem; }
+  .case-card dt { font: 700 1.05rem var(--display); color: #ffd596; margin-top: 1.1rem; }
   .case-card dt:first-child { margin-top: 0; }
   .case-card dd { padding-top: .3rem; }
   .case-card .tags li { font-size: .82rem; }
-  .case-text { padding-top: 1rem; }
+  .inside { list-style: square; padding-inline-start: 1.2rem; }
+  .case-text { padding-top: 1.5rem; }
   .kind { font-weight: 600; color: var(--door); }
   .case h3 { font-size: clamp(2.2rem, 4.5vw, 3.8rem); margin: .4rem 0 1.2rem; }
-  .case h4 { font: 700 1.05rem var(--display); border-top: 1px solid rgb(27 26 51 / .25); padding-top: .9rem; margin-top: 1.2rem; }
-  .summary { font-size: 1.15rem; margin-bottom: 1.4rem; max-width: 46rem; }
-  .inside { list-style: square; padding-inline-start: 1.2rem; padding-block: .3rem 1rem; }
-  .context { padding: .3rem 0 1.4rem; max-width: 46rem; }
+  .summary { font-size: 1.15rem; margin-bottom: 1.6rem; max-width: 46rem; }
   .tags { display: flex; flex-wrap: wrap; gap: .45rem; }
   .tags li { border: 1px solid currentColor; border-radius: 2rem; padding: .15rem .75rem; font-size: .88rem; }
 
@@ -209,9 +206,9 @@
   .status .failed { color: #ffd2c8; }
 
   @media (min-width: 900px) {
-    .case-body { grid-template-columns: minmax(17rem, 24rem) 1fr; margin-top: -3.5rem; }
-    .site figcaption { text-align: end; }
-    .case-text { padding-top: 4.5rem; }
+    .site figcaption { text-align: end; min-height: 1.6rem; }
+    .case-card { position: absolute; top: 0; bottom: 4.2rem; width: min(25rem, 36%); margin: 0; inset-inline-start: clamp(.75rem, 2vw, 1.5rem); overflow-y: auto; }
+    .case-text { margin-inline-start: calc(min(25rem, 36%) + clamp(.75rem, 2vw, 1.5rem) * 2); }
     .floor { grid-template-columns: auto 1fr 1.4fr; align-items: center; }
     .floor .pane { grid-row: span 2; }
     .floor > p:last-child { grid-column: 3; grid-row: 1 / span 2; }

@@ -52,12 +52,21 @@ export default function Home({ lang }) {
             const x = p.text[lang];
             return (
               <article key={p.id} id={p.id} className="case" data-reveal aria-labelledby={`${p.id}-title`}>
-                <ProjectPreview project={p} lang={lang} t={t} />
-                <div className="case-body">
+                <div className="case-stage">
+                  <ProjectPreview project={p} lang={lang} t={t} />
                   <aside className="case-card" aria-label={t.work.toolsHeading}>
+                    <p className="kind">{t.work.project} {i + 1} · {x.kind}</p>
                     <dl>
                       <dt>{t.work.myPart}</dt>
                       <dd>{x.role}</dd>
+                      <dt>{t.work.inside}</dt>
+                      <dd><ul className="inside">{x.highlights.map((h) => <li key={h}>{h}</li>)}</ul></dd>
+                      {x.context && (
+                        <>
+                          <dt>{t.work.challenge}</dt>
+                          <dd>{x.context}</dd>
+                        </>
+                      )}
                       <dt>{t.work.builtWith}</dt>
                       <dd>
                         {p.stack.length > 0 ? (
@@ -68,23 +77,14 @@ export default function Home({ lang }) {
                       </dd>
                     </dl>
                   </aside>
-                  <div className="case-text">
-                    <p className="kind">{t.work.project} {i + 1} · {x.kind}</p>
-                    <h3 id={`${p.id}-title`}>{x.name}</h3>
-                    <p className="summary">{x.summary}</p>
-                    <h4>{t.work.inside}</h4>
-                    <ul className="inside">{x.highlights.map((h) => <li key={h}>{h}</li>)}</ul>
-                    {x.context && (
-                      <>
-                        <h4>{t.work.challenge}</h4>
-                        <p className="context">{x.context}</p>
-                      </>
-                    )}
-                    <a className="btn" href={p.url} target="_blank" rel="noreferrer">
-                      {t.work.visit} <span aria-hidden="true">↗</span>
-                      <span className="sr-only">{t.work.newTab}</span>
-                    </a>
-                  </div>
+                </div>
+                <div className="case-text">
+                  <h3 id={`${p.id}-title`}>{x.name}</h3>
+                  <p className="summary">{x.summary}</p>
+                  <a className="btn" href={p.url} target="_blank" rel="noreferrer">
+                    {t.work.visit} <span aria-hidden="true">↗</span>
+                    <span className="sr-only">{t.work.newTab}</span>
+                  </a>
                 </div>
               </article>
             );
