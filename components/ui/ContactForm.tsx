@@ -1,8 +1,7 @@
 "use client";
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useState, type ChangeEvent, type FormEvent } from "react";
 import { site, whatsappLink } from "@/config/site";
 import type { Copy } from "@/content/copy";
-import { world } from "@/lib/world";
 
 // FormSubmit forwards the message straight to the inbox in config/site.ts.
 // The first message ever sent makes FormSubmit email an activation link to that inbox.
@@ -24,12 +23,6 @@ export default function ContactForm({ t, send }: { t: Copy["contact"]["form"]; s
   // three steps of light: a name, a way to reply, and a few real lines
   const glow = [data.name.trim(), data.contact.trim(), data.message.trim().length > 20].filter(Boolean).length;
   const text = `${t.textHello}\n\n${data.message.trim()}\n\n${t.textNeed}: ${data.need}\n${t.textName}: ${data.name.trim()}\n${t.textReach}: ${data.contact.trim()}`;
-
-  // the lamp in the 3D world follows the form
-  useEffect(() => {
-    world.glow = state === "sent" ? 1 : glow / 3;
-    world.invalidate();
-  }, [glow, state]);
 
   const firstMissing = () => (!data.name.trim() ? "name" : !data.contact.trim() ? "reach" : !data.message.trim() ? "message" : "");
 

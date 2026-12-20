@@ -1,17 +1,19 @@
 "use client";
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
-import { canUseWebGL } from "@/hooks/useWebGL";
 import { registerMotion } from "@/lib/animations/timelines";
-import { READY_EVENT, REVEAL_EVENT, world } from "@/lib/world";
+import { FAIL_EVENT, READY_EVENT, REVEAL_EVENT, STAGE_EVENT, world } from "@/lib/world";
+
+// a link straight into the film (#am-agency …) waits for the part of the world it lands in
+const STAGE_FOR: Record<string, number> = { developer: 2, work: 3, "marj-al-hamam": 3, "am-agency": 3, "new-business": 3 };
 
 interface Props {
   t: { line: string; aria: string };
 }
 
 /**
- * A short opening title: a counter tied to real readiness (fonts and the first WebGL frame),
- * then a line of light opens the frame and the city switches on behind it.
+ * A short opening title: a counter tied to real readiness (fonts, and in the film version the
+ * first frame of the 3D city), then a line of light opens the frame onto the city.
  * Capped at a few seconds, skipped under reduced motion, and hidden by CSS without JavaScript.
  */
 export default function Preloader({ t }: Props) {
@@ -30,7 +32,6 @@ export default function Preloader({ t }: Props) {
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       el.hidden = true;
-      world.ignite = 1;
       reveal();
       return;
     }
@@ -40,14 +41,22 @@ export default function Preloader({ t }: Props) {
     const render = () => {
       if (num.current) num.current.textContent = String(Math.round(counter.v)).padStart(3, "0");
     };
-    const climb = gsap.to(counter, { v: 86, duration: 1.6, ease: "power2.out", onUpdate: render });
+    const climb = gsap.to(counter, { v: 86, duration: 2.2, ease: "power2.out", onUpdate: render });
 
-    const canvasReady = new Promise<void>((resolve) => {
-      if (!canUseWebGL() || world.ready) return resolve();
-      window.addEventListener(READY_EVENT, () => resolve(), { once: true });
+    // the film waits for its first frame; the still version only for the fonts
+    const need = STAGE_FOR[decodeURIComponent(location.hash.slice(1))] ?? 1;
+    const stageReady = new Promise<void>((resolve) => {
+      const cine = html.classList.contains("cine");
+      if (!cine || (world.ready && world.stage >= need)) return resolve();
+      const check = () => {
+        if (world.ready && world.stage >= need) resolve();
+      };
+      window.addEventListener(READY_EVENT, check);
+      window.addEventListener(STAGE_EVENT, () => requestAnimationFrame(() => requestAnimationFrame(check)));
+      window.addEventListener(FAIL_EVENT, () => resolve(), { once: true });
     });
-    const minimum = new Promise((r) => setTimeout(r, 1400));
-    const cap = new Promise((r) => setTimeout(r, 3600));
+    const minimum = new Promise((r) => setTimeout(r, 1200));
+    const cap = new Promise((r) => setTimeout(r, 6500));
 
     let tl: gsap.core.Timeline | null = null;
     let done = false;
@@ -68,12 +77,11 @@ export default function Preloader({ t }: Props) {
         .to("[data-pl-top]", { yPercent: -100, duration: 1.15, ease: "power4.inOut" }, "<")
         .to("[data-pl-bottom]", { yPercent: 100, duration: 1.15, ease: "power4.inOut" }, "<")
         .to("[data-pl-line]", { scaleY: 0, autoAlpha: 0, duration: 0.6 }, "<0.25")
-        .to(world, { ignite: 1, duration: 2.8, ease: "power1.inOut" }, "<-0.2")
         .add(() => {
           el.hidden = true;
         });
     };
-    Promise.race([Promise.all([canvasReady, document.fonts.ready, minimum]), cap]).then(() => {
+    Promise.race([Promise.all([stageReady, document.fonts.ready, minimum]), cap]).then(() => {
       if (!cancelled) open();
     });
 
@@ -91,7 +99,9 @@ export default function Preloader({ t }: Props) {
       <div className="pl-half pl-bottom" data-pl-bottom />
       <div className="pl-line" data-pl-line />
       <div className="pl-meta" data-pl-meta>
-        <span className="pl-count mono" ref={num}>000</span>
+        <span className="pl-count mono" ref={num}>
+          000
+        </span>
         <span className="pl-caption mono">{t.line}</span>
       </div>
     </div>

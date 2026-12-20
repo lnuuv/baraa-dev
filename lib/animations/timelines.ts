@@ -2,8 +2,8 @@
  * Every scroll timeline of the film, kept apart from the markup.
  *
  * Scenes are plain server-rendered HTML with data attributes; these functions find their
- * parts and choreograph them. They animate the DOM and the WebGL world (`world`) from the
- * same timelines, so text, light and camera always move together.
+ * parts and choreograph them. The film's own master timeline (camera, light and overlays)
+ * lives in lib/cinematic/film.ts.
  *
  * Rules that hold everywhere:
  * - Without JavaScript or with reduced motion nothing is hidden: CSS shows the end state,
@@ -15,7 +15,6 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import { CustomEase } from "gsap/CustomEase";
 import { ScrambleTextPlugin } from "gsap/ScrambleTextPlugin";
-import { world } from "@/lib/world";
 
 export interface MotionContext {
   /** Arabic page: split by words only. */
@@ -80,131 +79,24 @@ export function revealBlock(el: HTMLElement) {
   gsap.from(el, { y: 40, autoAlpha: 0, duration: 1, scrollTrigger: { trigger: el, start: "top 90%", once: true } });
 }
 
-/* ------------------------------------------------------------------ 01 · hero */
-
-/** Returns the intro, played when the preloader opens. The name also parts as you scroll away. */
-export function heroScene(root: HTMLElement, ctx: MotionContext) {
-  const words = q(root, "[data-hero-word]");
-  const pieces = words.flatMap((w) => {
-    const s = SplitText.create(w, { type: ctx.ar ? "words" : "chars", charsClass: "hero-char", wordsClass: "hero-char" });
-    return ctx.ar ? s.words : s.chars;
-  });
-  const fades = q(root, "[data-hero-fade]");
-  const intro = gsap.timeline({ paused: true });
-  intro
-    .from(pieces, { yPercent: 120, rotate: ctx.ar ? 0 : 6, duration: DUR.hero, stagger: { each: 0.045, from: ctx.dir === 1 ? "start" : "end" } }, 0)
-    .from(fades, { y: 22, autoAlpha: 0, duration: 1.1, stagger: 0.08 }, 0.45);
-
-  // scrolling away: the two names drift apart and dim, like headlights passing
-  const [first, last] = q(root, "[data-hero-line]");
-  const out = gsap.timeline({ scrollTrigger: { trigger: root, start: "top top", end: "bottom top", scrub: 0.6 } });
-  if (first) out.to(first, { xPercent: -14 * ctx.dir, autoAlpha: 0.15, ease: "none" }, 0);
-  if (last) out.to(last, { xPercent: 14 * ctx.dir, autoAlpha: 0.15, ease: "none" }, 0);
-  out.to(q(root, "[data-hero-drift]"), { yPercent: -60, autoAlpha: 0, ease: "none" }, 0);
-  return intro;
-}
+/* ------------------------------------------------------------------ 01 · the city */
 
 /**
- * The cursor is a torch, and the name in the hero is lit by it: letters near the pointer warm up
- * and lift a little, then cool down again as it leaves. Colour and a tiny lift only, so the
- * letters never change width and nothing reflows. Mouse only; returns its own clean-up.
+ * The opening title of the film: the name rises letter by letter (whole words in Arabic, so the
+ * letters stay joined) and the rest of the city beat follows. Played when the preloader opens.
  */
-export function heroTorch(root: HTMLElement) {
-  const chars = q(root, ".hero-char");
-  if (!chars.length) return () => {};
-  const lit = chars.map(() => 0);
-  const tick = () => {
-    const hot = world.pointer.active && window.scrollY < window.innerHeight * 0.9;
-    if (!hot && lit.every((v) => v === 0)) return;
-    const px = ((world.pointer.x + 1) / 2) * window.innerWidth;
-    const py = ((1 - world.pointer.y) / 2) * window.innerHeight;
-    const reach = Math.max(130, window.innerWidth * 0.12);
-    // read every position first, then write: the letters move (intro, scroll), so they are
-    // measured as they are right now, in one pass, with no layout thrashing
-    const boxes = hot ? chars.map((el) => el.getBoundingClientRect()) : [];
-    chars.forEach((el, i) => {
-      let target = 0;
-      if (hot) {
-        const b = boxes[i];
-        const d = Math.hypot(b.left + b.width / 2 - px, b.top + b.height / 2 - py);
-        const t = 1 - gsap.utils.clamp(0, 1, d / reach);
-        target = t * t * (3 - 2 * t);
-      }
-      const prev = lit[i];
-      lit[i] += (target - lit[i]) * (target > lit[i] ? 0.22 : 0.07);
-      if (lit[i] < 0.002) lit[i] = 0;
-      if (lit[i] !== prev) el.style.setProperty("--lit", lit[i].toFixed(3));
-    });
-  };
-  gsap.ticker.add(tick);
-  return () => {
-    gsap.ticker.remove(tick);
-    chars.forEach((el) => el.style.removeProperty("--lit"));
-  };
-}
-
-/* ------------------------------------------------------------------ 02 · manifesto */
-
-/** The statement switches on word by word while the camera glides into the city. */
-export function manifestoScene(root: HTMLElement, ctx: MotionContext) {
-  const text = q1(root, "[data-manifesto]");
-  if (!text) return;
-  const split = SplitText.create(text, { type: "words", wordsClass: "m-word" });
-  const tl = gsap.timeline({
-    scrollTrigger: ctx.desktop
-      ? { trigger: root, start: "top top", end: "+=150%", pin: true, scrub: 0.5 }
-      : { trigger: text, start: "top 80%", end: "bottom 45%", scrub: 0.5 },
+export function cityIntro(root: HTMLElement, ctx: MotionContext) {
+  const words = q(root, ".city-name > span");
+  const pieces = words.flatMap((w) => {
+    const s = SplitText.create(w, { type: ctx.ar ? "words" : "chars", mask: ctx.ar ? "words" : "chars", charsClass: "city-char", wordsClass: "city-char" });
+    return ctx.ar ? s.words : s.chars;
   });
-  tl.fromTo(split.words, { opacity: 0.12 }, { opacity: 1, stagger: 0.12, duration: 0.5, ease: "none" }, 0);
-  const mark = q1(root, "mark");
-  if (mark) tl.fromTo(mark, { "--glow": 0 }, { "--glow": 1, duration: 0.6, ease: "none" }, tl.duration() * 0.55);
-  tl.fromTo(world, { dolly: 0 }, { dolly: ctx.desktop ? 1 : 0.6, duration: tl.duration(), ease: "none" }, 0);
-}
-
-/* ------------------------------------------------------------------ 03 · work */
-
-/** Each project's arched window opens into the real, live site. */
-export function workScene(root: HTMLElement, ctx: MotionContext) {
-  const cases = q(root, "[data-case]");
-  cases.forEach((c) => {
-    const stage = q1(c, "[data-case-stage]");
-    const frame = q1(c, "[data-case-frame]");
-    const art = q1(c, "[data-case-art]");
-    const info = q1(c, "[data-case-info]");
-    if (!stage || !frame) return;
-    if (ctx.desktop) {
-      const from =
-        ctx.dir === 1 ? "inset(10% 6% 5% 58% round 999px 999px 14px 14px)" : "inset(10% 58% 5% 6% round 999px 999px 14px 14px)";
-      const tl = gsap.timeline({ scrollTrigger: { trigger: stage, start: "top top", end: "+=130%", pin: true, scrub: 0.6, anticipatePin: 1 } });
-      tl.fromTo(frame, { clipPath: from }, { clipPath: "inset(0% 0% 0% 0% round 18px 18px 18px 18px)", duration: 1, ease: "power2.inOut" }, 0);
-      if (art) {
-        tl.fromTo(art, { scale: 1.3 }, { scale: 1, duration: 1, ease: "none" }, 0);
-        // the artwork gives way to the live site only where the site can be shown in a frame
-        if (c.dataset.live !== undefined) tl.to(art, { autoAlpha: 0, duration: 0.22, ease: "none" }, 0.86);
-      }
-      if (info) tl.to(info, { xPercent: -22 * ctx.dir, autoAlpha: 0, duration: 0.45, ease: EASE.in }, 0.3);
-      tl.to({}, { duration: 0.3 });
-    } else {
-      gsap.fromTo(
-        frame,
-        { clipPath: "inset(8% 18% 0% 18% round 999px 999px 12px 12px)" },
-        { clipPath: "inset(0% 0% 0% 0% round 14px 14px 14px 14px)", duration: 1.4, ease: EASE.inOut, scrollTrigger: { trigger: frame, start: "top 85%", once: true } }
-      );
-    }
-  });
-  // while a project's text is on screen the light behind it steps back, so the copy stays readable
-  cases.forEach((c) => {
-    const details = q1(c, ".case-details");
-    if (!details) return;
-    gsap
-      .timeline({ scrollTrigger: { trigger: details, start: "top 92%", end: "bottom 12%", scrub: true } })
-      .fromTo(world, { mute: 0 }, { mute: 1, duration: 0.22, ease: "none" })
-      .to(world, { mute: 1, duration: 0.56, ease: "none" })
-      .to(world, { mute: 0, duration: 0.22, ease: "none" });
-  });
-  // the warm window is lit for the first project, the cool one for the second
-  if (cases[1])
-    gsap.fromTo(world, { focus: 0 }, { focus: 1, ease: "none", scrollTrigger: { trigger: cases[1], start: "top 75%", end: "top 25%", scrub: true } });
+  // (the pins are placed by the 3D camera every frame, so they are left out)
+  const rest = q(root, ".city-top, .city-bottom");
+  return gsap
+    .timeline({ paused: true })
+    .from(pieces, { yPercent: 115, duration: DUR.hero, stagger: { each: 0.045, from: ctx.dir === 1 ? "start" : "end" } }, 0)
+    .from(rest, { y: 18, autoAlpha: 0, duration: 1.1, stagger: 0.06 }, 0.4);
 }
 
 /* ------------------------------------------------------------------ 04 · services */
@@ -217,7 +109,6 @@ export function servicesScene(root: HTMLElement) {
   floors.forEach((f) =>
     gsap.fromTo(f, { "--on": 0 }, { "--on": 1, ease: "none", scrollTrigger: { trigger: f, start: "top 78%", end: "top 48%", scrub: true } })
   );
-  gsap.fromTo(world, { floor: 0 }, { floor: floors.length, ease: "none", scrollTrigger: { trigger: list, start: "top 70%", end: "bottom 55%", scrub: true } });
 }
 
 /* ------------------------------------------------------------------ 05 · process */
@@ -250,9 +141,8 @@ export function processScene(root: HTMLElement, ctx: MotionContext) {
     });
     tl.to(track, { x: () => -distance() * ctx.dir, ease: "none", duration: 1 }, 0);
     if (bar) tl.fromTo(bar, { scaleX: 0 }, { scaleX: 1, ease: "none", duration: 1 }, 0);
-    tl.fromTo(world, { open: 0 }, { open: 1, ease: "none", duration: 1 }, 0);
   } else {
-    gsap.fromTo(world, { open: 0 }, { open: 1, ease: "none", scrollTrigger: { trigger: root, start: "top 50%", end: "bottom 60%", scrub: true, onUpdate: (self) => setActive(self.progress) } });
+    ScrollTrigger.create({ trigger: root, start: "top 50%", end: "bottom 60%", onUpdate: (self) => setActive(self.progress) });
     if (bar) gsap.fromTo(bar, { scaleX: 0 }, { scaleX: 1, ease: "none", scrollTrigger: { trigger: root, start: "top 50%", end: "bottom 60%", scrub: true } });
   }
 }

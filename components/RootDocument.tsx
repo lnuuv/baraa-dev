@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 
-// Runs before first paint: lets CSS know JavaScript is on, so the opening title can show
-// (and the page never depends on it when scripts are off).
-const BOOT = `document.documentElement.classList.add("js")`;
+// Runs before first paint: lets CSS know JavaScript is on, so the opening title can show (and the
+// page never depends on it when scripts are off), and picks the film version of the page when the
+// browser can draw WebGL 2 and motion is allowed. Without it, the same markup is a page of stills.
+const BOOT = `(function(){var d=document.documentElement;d.classList.add("js");try{if(window.WebGL2RenderingContext&&!matchMedia("(prefers-reduced-motion: reduce)").matches)d.classList.add("cine")}catch(e){}})()`;
 
 export default function RootDocument({ lang, dir, children }: { lang: string; dir: "ltr" | "rtl"; children: ReactNode }) {
   return (

@@ -40,7 +40,7 @@ const en = {
     landmarks: {
       "marj-al-hamam": { label: "Marj Al-Hamam", note: "Project 1" },
       "am-agency": { label: "AM Agency", note: "Project 2" },
-      yours: { label: "Your business", note: "Empty plot" },
+      yours: { label: "Your business", note: "Under construction" },
     },
   },
   work: {
@@ -69,6 +69,26 @@ const en = {
       text: "The next window is still scaffolding. Tell me what you do and what you need, and we start laying the first floor.",
       cta: "Start the build",
     },
+  },
+  film: {
+    aria: "A walk from the city into the studio",
+    skip: "Skip the film",
+    skipAria: "Skip the film and go to the services",
+    scroll: "Scroll to walk in",
+    beats: { city: "The city", studio: "The studio", corridor: "The corridor", developer: "The developer", marj: "Marj Al-Hamam", agency: "AM Agency", yours: "Your business", exit: "Open door" },
+    developer: {
+      eyebrow: "Independent · Amman",
+      line: "The person you talk to is the person building your site.",
+      hint: "Move your pointer to light him",
+      hintTouch: "Tap to move the light",
+      alt: "A faceless figure in a hoodie stands at the far end of a concrete corridor, in front of his name in halo-lit letters.",
+    },
+    overview: "Project overview",
+    role: "My role",
+    technologies: "Technologies",
+    visit: "Visit website",
+    build: { note: "Project 3 · Under construction", title: "Build your business", line: "Your next digital experience starts here.", cta: "Start the build" },
+    still: "A still of the film. Motion is off, or this browser cannot draw it.",
   },
   services: {
     eyebrow: "Services",
@@ -184,7 +204,7 @@ const ar: Copy = {
     landmarks: {
       "marj-al-hamam": { label: "مرج الحمام", note: "المشروع 1" },
       "am-agency": { label: "AM Agency", note: "المشروع 2" },
-      yours: { label: "نشاطك", note: "أرض فارغة" },
+      yours: { label: "نشاطك", note: "قيد الإنشاء" },
     },
   },
   work: {
@@ -213,6 +233,26 @@ const ar: Copy = {
       text: "النافذة التالية ما زالت سقالات. أخبرني بما تعمله وما تحتاجه، ونبدأ بوضع الطابق الأول.",
       cta: "ابدأ البناء",
     },
+  },
+  film: {
+    aria: "جولة من المدينة إلى داخل الاستوديو",
+    skip: "تخطَّ الفيلم",
+    skipAria: "تخطَّ الفيلم وانتقل إلى الخدمات",
+    scroll: "مرّر لتدخل",
+    beats: { city: "المدينة", studio: "الاستوديو", corridor: "الممر", developer: "المطوّر", marj: "مرج الحمام", agency: "AM Agency", yours: "مشروعك", exit: "الباب المفتوح" },
+    developer: {
+      eyebrow: "مستقل · عمّان",
+      line: "الشخص الذي تتحدث معه هو نفسه من يبني موقعك.",
+      hint: "حرّك المؤشر لتسليط الضوء عليه",
+      hintTouch: "انقر لتحريك الضوء",
+      alt: "شخص بلا ملامح يرتدي هودي يقف في آخر ممر خرساني، أمام اسمه بحروف مضاءة من الخلف.",
+    },
+    overview: "نظرة عامة على المشروع",
+    role: "دوري",
+    technologies: "التقنيات",
+    visit: "زيارة الموقع",
+    build: { note: "المشروع 3 · قيد الإنشاء", title: "ابنِ مشروعك", line: "تجربتك الرقمية القادمة تبدأ من هنا.", cta: "ابدأ البناء" },
+    still: "لقطة ثابتة من الفيلم. الحركة متوقفة، أو أن هذا المتصفح لا يستطيع عرضه.",
   },
   services: {
     eyebrow: "الخدمات",
