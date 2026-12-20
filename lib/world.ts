@@ -36,6 +36,10 @@ export const world = {
   glow: 0,
   /** Landmark hovered in the hero: 0 none, 1 Marj Al-Hamam, 2 AM Agency, 3 the empty plot. */
   hover: 0,
+  /** Scroll speed from the smooth scroller, about −1 … 1 (negative is up). Stretches the light as you scroll fast. */
+  velocity: 0,
+  /** 0 → 1: quiets the formations while long text sits on top of them. */
+  mute: 0,
   /** Pointer in normalised device coordinates. */
   pointer: { x: 0, y: 0, active: false },
   /** Index into SCENES of the scene that owns the screen, for the HUD. */

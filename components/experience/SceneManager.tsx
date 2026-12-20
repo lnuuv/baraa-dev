@@ -8,6 +8,7 @@ import {
   footerScene,
   headerBehaviour,
   heroScene,
+  heroTorch,
   manifestoScene,
   processScene,
   registerMotion,
@@ -48,6 +49,15 @@ export default function SceneManager({ ar }: { ar: boolean }) {
       world.pointer.active = e.pointerType === "mouse";
       world.pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       world.pointer.y = -((e.clientY / window.innerHeight) * 2 - 1);
+      // a soft sheen follows the pointer across a project window
+      if (e.pointerType === "mouse") {
+        const frame = (e.target as Element | null)?.closest<HTMLElement>(".case-frame");
+        if (frame) {
+          const b = frame.getBoundingClientRect();
+          frame.style.setProperty("--mx", `${(e.clientX - b.left).toFixed(0)}px`);
+          frame.style.setProperty("--my", `${(e.clientY - b.top).toFixed(0)}px`);
+        }
+      }
     };
     const onLeave = () => (world.pointer.active = false);
     // hovering or focusing a hillside sign lights its building
@@ -104,6 +114,32 @@ export default function SceneManager({ ar }: { ar: boolean }) {
               setLenis(null);
             });
 
+            // scroll speed drives the light (stretch, wider lens) and tilts the big headings a touch
+            const skewEls = Array.from(document.querySelectorAll<HTMLElement>(".display, .case-title"));
+            const setSkew = skewEls.map((el) => gsap.quickSetter(el, "skewY", "deg") as (v: number) => void);
+            let lastSkew = 0;
+            let lastY = window.scrollY;
+            // measured from the real scroll position, frame to frame (Lenis keeps reporting its
+            // last speed after a jump, which would leave the light smeared)
+            const velocityTick = (_time: number, deltaTime: number) => {
+              const y = window.scrollY;
+              const perFrame = ((y - lastY) * 16.7) / Math.max(deltaTime, 8);
+              lastY = y;
+              const v = gsap.utils.clamp(-1, 1, perFrame / 70);
+              world.velocity = v;
+              const skew = gsap.utils.clamp(-2.4, 2.4, -v * 3);
+              if (Math.abs(skew - lastSkew) > 0.005) {
+                lastSkew = skew;
+                setSkew.forEach((set) => set(skew));
+              }
+            };
+            gsap.ticker.add(velocityTick);
+            local.push(() => {
+              gsap.ticker.remove(velocityTick);
+              world.velocity = 0;
+              gsap.set(skewEls, { clearProps: "transform" });
+            });
+
             // every section in page order: its own scene first, then its generic reveals
             const header = document.querySelector<HTMLElement>("[data-header]");
             if (header) headerBehaviour(header);
@@ -111,6 +147,8 @@ export default function SceneManager({ ar }: { ar: boolean }) {
               const id = section.dataset.scene;
               if (id === "hero") {
                 const intro = heroScene(section, ctx);
+                // after heroScene: it is what splits the name into the letters the torch lights
+                if (desktop) local.push(heroTorch(section));
                 if (world.revealed) intro.play();
                 else {
                   const play = () => intro.play();
@@ -137,6 +175,10 @@ export default function SceneManager({ ar }: { ar: boolean }) {
             i === 0 || !el ? null : ScrollTrigger.create({ trigger: el, start: "top 68%", end: "top 8%" })
           );
           let lastKey = "";
+          // light spilling through the open door in the process scene
+          const raysEl = reduce ? null : document.querySelector<HTMLElement>("[data-rays]");
+          const setRays = raysEl ? (gsap.quickSetter(raysEl, "opacity") as (v: number) => void) : null;
+          let lastRays = -1;
           const track = () => {
             let f: number = SCENES[0].formation;
             let dim: number = SCENES[0].dim;
@@ -152,6 +194,14 @@ export default function SceneManager({ ar }: { ar: boolean }) {
             world.scene = f;
             world.dim = dim;
             world.current = current;
+            if (setRays) {
+              const presence = 1 - gsap.utils.clamp(0, 1, Math.abs(f - 3) * 1.6);
+              const o = presence * world.open;
+              if (Math.abs(o - lastRays) > 0.004) {
+                lastRays = o;
+                setRays(o);
+              }
+            }
             if (reduce) {
               // on-demand rendering: ask for a frame only when something visible changed
               const key = `${Math.round(f)}|${window.scrollY}|${world.glow}`;

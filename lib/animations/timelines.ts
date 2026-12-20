@@ -104,6 +104,45 @@ export function heroScene(root: HTMLElement, ctx: MotionContext) {
   return intro;
 }
 
+/**
+ * The cursor is a torch, and the name in the hero is lit by it: letters near the pointer warm up
+ * and lift a little, then cool down again as it leaves. Colour and a tiny lift only, so the
+ * letters never change width and nothing reflows. Mouse only; returns its own clean-up.
+ */
+export function heroTorch(root: HTMLElement) {
+  const chars = q(root, ".hero-char");
+  if (!chars.length) return () => {};
+  const lit = chars.map(() => 0);
+  const tick = () => {
+    const hot = world.pointer.active && window.scrollY < window.innerHeight * 0.9;
+    if (!hot && lit.every((v) => v === 0)) return;
+    const px = ((world.pointer.x + 1) / 2) * window.innerWidth;
+    const py = ((1 - world.pointer.y) / 2) * window.innerHeight;
+    const reach = Math.max(130, window.innerWidth * 0.12);
+    // read every position first, then write: the letters move (intro, scroll), so they are
+    // measured as they are right now, in one pass, with no layout thrashing
+    const boxes = hot ? chars.map((el) => el.getBoundingClientRect()) : [];
+    chars.forEach((el, i) => {
+      let target = 0;
+      if (hot) {
+        const b = boxes[i];
+        const d = Math.hypot(b.left + b.width / 2 - px, b.top + b.height / 2 - py);
+        const t = 1 - gsap.utils.clamp(0, 1, d / reach);
+        target = t * t * (3 - 2 * t);
+      }
+      const prev = lit[i];
+      lit[i] += (target - lit[i]) * (target > lit[i] ? 0.22 : 0.07);
+      if (lit[i] < 0.002) lit[i] = 0;
+      if (lit[i] !== prev) el.style.setProperty("--lit", lit[i].toFixed(3));
+    });
+  };
+  gsap.ticker.add(tick);
+  return () => {
+    gsap.ticker.remove(tick);
+    chars.forEach((el) => el.style.removeProperty("--lit"));
+  };
+}
+
 /* ------------------------------------------------------------------ 02 · manifesto */
 
 /** The statement switches on word by word while the camera glides into the city. */
@@ -152,6 +191,16 @@ export function workScene(root: HTMLElement, ctx: MotionContext) {
         { clipPath: "inset(0% 0% 0% 0% round 14px 14px 14px 14px)", duration: 1.4, ease: EASE.inOut, scrollTrigger: { trigger: frame, start: "top 85%", once: true } }
       );
     }
+  });
+  // while a project's text is on screen the light behind it steps back, so the copy stays readable
+  cases.forEach((c) => {
+    const details = q1(c, ".case-details");
+    if (!details) return;
+    gsap
+      .timeline({ scrollTrigger: { trigger: details, start: "top 92%", end: "bottom 12%", scrub: true } })
+      .fromTo(world, { mute: 0 }, { mute: 1, duration: 0.22, ease: "none" })
+      .to(world, { mute: 1, duration: 0.56, ease: "none" })
+      .to(world, { mute: 0, duration: 0.22, ease: "none" });
   });
   // the warm window is lit for the first project, the cool one for the second
   if (cases[1])

@@ -26,6 +26,8 @@ export interface FormationData {
   meta: Float32Array;
   /** count × 1: lamp part (F5). */
   lamp: Float32Array;
+  /** count × 1: id of the lit house window a point belongs to (F0), 0 when it is not one. */
+  win: Float32Array;
   /** Where to pin each hillside landmark's HTML sign, in world space. */
   anchors: { id: string; position: [number, number, number] }[];
 }
@@ -41,6 +43,8 @@ interface P {
   door?: number;
   lamp?: number;
   landmark?: number;
+  /** Hillside only: a stable 0–1 id shared by every light of one house window, 0 for the rest. */
+  win?: number;
 }
 
 type Sampler = (r: Rand) => P;
@@ -129,10 +133,13 @@ function hillside(count: number) {
   const amWins = windowsOf(am);
   const lamps = makeLamps();
 
-  const window = (list: Win[], lo: number, hi: number, extra: Partial<P> = {}): Sampler => (r) => {
-    const w = pick(r, list);
+  const window = (list: Win[], lo: number, hi: number, extra: Partial<P> = {}, alive = false): Sampler => (r) => {
+    const i = Math.floor(r() * list.length);
+    const w = list[i];
     const [x, y, z] = toWorld(w.x + range(r, -0.12, 0.12), w.y + range(r, 0, 0.36), w.z);
-    return { x, y, z, w: range(r, lo, hi), ...extra };
+    // golden-ratio hashing: neighbouring windows get unrelated ids, the same window always the same one
+    const win = alive ? 0.02 + 0.98 * (((i + 1) * 0.6180339887) % 1) : 0;
+    return { x, y, z, w: range(r, lo, hi), win, ...extra };
   };
 
   const outline = (r: Rand, f: (typeof facades)[number], lo: number, hi: number, extra: Partial<P> = {}): P => {
@@ -168,7 +175,7 @@ function hillside(count: number) {
   }
 
   const parts: [number, Sampler][] = [
-    [20, window(lit, 0.75, 1.05)],
+    [20, window(lit, 0.75, 1.05, {}, true)],
     [15, window(dark, 0.1, 0.2)],
     [20, (r) => outline(r, pick(r, facades), 0.06, 0.12)],
     [
@@ -517,12 +524,14 @@ export function buildFormations(count: number): FormationData {
   const r = random(97);
   const meta = new Float32Array(count * 4);
   const lampAttr = new Float32Array(count);
+  const winAttr = new Float32Array(count);
   for (let i = 0; i < count; i++) {
     meta[i * 4] = r();
     meta[i * 4 + 1] = sets[2][i].floor ?? -1;
     meta[i * 4 + 2] = sets[3][i].door ?? 0;
     meta[i * 4 + 3] = sets[0][i].landmark ?? 0;
     lampAttr[i] = sets[5][i].lamp ?? 0;
+    winAttr[i] = sets[0][i].win ?? 0;
   }
-  return { count, positions, meta, lamp: lampAttr, anchors: hill.anchors };
+  return { count, positions, meta, lamp: lampAttr, win: winAttr, anchors: hill.anchors };
 }

@@ -7,13 +7,18 @@ import ParticleWorld from "./ParticleWorld";
 interface Props {
   count: number;
   still: boolean;
+  /** Ask for the glow pass; it is dropped again if the GPU cannot hold the frame rate. */
+  halo: boolean;
   onLost: () => void;
 }
 
 /** The fixed WebGL layer behind the whole page. Loaded lazily, never on the server. */
-export default function CanvasScene({ count, still, onLost }: Props) {
+export default function CanvasScene({ count, still, halo, onLost }: Props) {
   const [dpr, setDpr] = useState(() => Math.min(window.devicePixelRatio || 1, 1.5));
+  const [slow, setSlow] = useState(false);
   const best = Math.min(window.devicePixelRatio || 1, 1.75);
+  // `?quality=high` pins the full-quality render (handy for comparing devices); the monitor is then ignored
+  const [pinned] = useState(() => new URLSearchParams(window.location.search).get("quality") === "high");
   return (
     <Canvas
       aria-hidden="true"
@@ -27,9 +32,22 @@ export default function CanvasScene({ count, still, onLost }: Props) {
         gl.domElement.addEventListener("webglcontextlost", onLost, { once: true });
       }}
     >
-      {/* lower the resolution on devices that cannot hold the frame rate */}
-      <PerformanceMonitor flipflops={3} onIncline={() => setDpr(best)} onDecline={() => setDpr(1)} onFallback={() => setDpr(1)} />
-      <ParticleWorld count={count} still={still} />
+      {/* on devices that cannot hold the frame rate: lower the resolution first, then drop the glow pass */}
+      {!pinned && (
+        <PerformanceMonitor
+          flipflops={3}
+          onIncline={() => setDpr(best)}
+          onDecline={() => {
+            setDpr(1);
+            setSlow(true);
+          }}
+          onFallback={() => {
+            setDpr(1);
+            setSlow(true);
+          }}
+        />
+      )}
+      <ParticleWorld count={count} still={still} halo={halo && !slow} />
     </Canvas>
   );
 }

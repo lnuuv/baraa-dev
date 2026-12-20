@@ -33,9 +33,10 @@ export default function Experience({ t, ar }: { t: Copy; ar: boolean }) {
       <div className="atmos" aria-hidden="true" />
       {show && (
         <div className="world" aria-hidden="true">
-          <CanvasScene count={small ? 6500 : 15000} still={still} onLost={() => setLost(true)} />
+          <CanvasScene count={small ? 6500 : 15000} still={still} halo={!small} onLost={() => setLost(true)} />
         </div>
       )}
+      <div className="rays" data-rays aria-hidden="true" />
       <Preloader t={t.preloader} />
       <Hud t={t.hud} />
       <Cursor />

@@ -5,6 +5,11 @@
  * across the sheet instead of snapping, and a curl-like turbulence lifts particles while
  * they are travelling. Scene-specific behaviour (lit floors, the door swinging, the lamp
  * glowing) is applied to that formation's position before the blend.
+ *
+ * The same program is drawn twice. The plain pass draws the crisp lights. A second pass,
+ * compiled with `HALO`, draws only the brightest lights again as large soft sprites: a glow
+ * around every lit window and, for the very brightest, a thin horizontal flare like the
+ * streak an anamorphic lens leaves behind a street lamp. Both passes add up on screen.
  */
 export const vertexShader = /* glsl */ `
   uniform float uTime;
@@ -22,6 +27,8 @@ export const vertexShader = /* glsl */ `
   uniform float uSize;
   uniform float uPixelRatio;
   uniform float uCalm;
+  uniform float uVelocity;
+  uniform float uMute;
   uniform vec3 uPointer;
   uniform float uPointerStrength;
   uniform float uLampY;
@@ -34,9 +41,12 @@ export const vertexShader = /* glsl */ `
   attribute vec4 aP5;
   attribute vec4 aMeta;
   attribute float aLamp;
+  attribute float aWin;
 
   varying vec3 vColor;
   varying float vAlpha;
+  varying float vStreak;
+  varying float vStretch;
 
   const float PI = 3.14159265;
 
@@ -63,6 +73,12 @@ export const vertexShader = /* glsl */ `
     vec4 p0 = aP0;
     float hov = step(0.5, aMeta.w) * (1.0 - step(0.5, abs(aMeta.w - uHover)));
     p0 = boost(p0, 1.0 + hov * 1.1);
+    // the city is alive: about a third of the lit house windows slowly go dark and light up
+    // again, a whole window at a time (aWin is shared by every light of one window)
+    float alive = step(0.01, aWin);
+    float sleeper = step(0.62, fract(aWin * 7.31));
+    float cycle = smoothstep(-0.25, 0.4, sin(uTime * (0.08 + aWin * 0.07) + aWin * 90.0));
+    p0 = boost(p0, mix(1.0, 0.1 + 0.9 * cycle, alive * sleeper * (1.0 - uCalm)));
 
     // 1 · two windows: the project in view is lit, the other dims
     vec4 p1 = aP1;
@@ -137,6 +153,11 @@ export const vertexShader = /* glsl */ `
     pos.xz = rot(transit * (r - 0.5) * 0.9) * pos.xz;
     pos += vec3(sin(tt * 0.6 + r * 30.0), cos(tt * 0.5 + r * 20.0), sin(tt * 0.4 + r * 10.0)) * 0.012;
 
+    // scrolling fast drags the light into vertical streaks: every point is pulled along the
+    // scroll direction by an amount of its own, so shapes smear instead of sliding as a block
+    float speed = abs(uVelocity);
+    pos.y += uVelocity * (r - 0.3) * 1.5;
+
     vec4 worldPos = modelMatrix * vec4(pos, 1.0);
 
     // the cursor is a torch: it lights what it passes and gently parts it
@@ -150,7 +171,10 @@ export const vertexShader = /* glsl */ `
     float cool = smoothstep(0.0, -0.15, p.w);
     float ig = smoothstep(r * 0.85, r * 0.85 + 0.15, uIgnite);
     float tw = 0.8 + 0.2 * sin(tt * (0.8 + r * 2.4) + r * 60.0);
-    float bright = (b * tw + torch * 0.45) * ig * uDim;
+    // distance haze: lights far behind the front terrace are dimmer and a little smaller, as
+    // through the smoke of a real night city (it only dims: tinting orange towards blue turns pink)
+    float haze = smoothstep(0.4, -7.5, pos.z);
+    float bright = (b * tw + torch * 0.45) * ig * uDim * (1.0 - 0.38 * haze) * (1.0 - 0.6 * uMute) * (1.0 + speed * 0.3);
 
     vec3 dimC = vec3(0.34, 0.34, 0.76);
     vec3 warm = mix(vec3(1.0, 0.56, 0.16), vec3(1.0, 0.9, 0.72), smoothstep(0.75, 1.4, b));
@@ -158,24 +182,61 @@ export const vertexShader = /* glsl */ `
     vec3 lit = mix(warm, coolC, cool);
     vColor = mix(dimC, lit, smoothstep(0.1, 0.55, b + torch * 0.35));
     vAlpha = bright;
+    vStretch = speed;
+    vStreak = 0.0;
 
     vec4 mv = viewMatrix * worldPos;
+    float size = uSize * (0.55 + r * 0.55) * (0.65 + min(b, 1.5) * 0.85) * (1.0 + transit * 0.25) * (1.0 + speed * 1.3) * (1.0 - 0.22 * haze);
+    float px = size * uPixelRatio * (10.0 / max(0.5, -mv.z));
+
+  #ifdef HALO
+    // second pass: only what is already bright gets a halo; everything else leaves the screen
+    // (brightness is capped for the glow: a landmark packs far more lights into a window than a
+    // house does, and would otherwise burn out to plain white)
+    float glowAmt = smoothstep(0.45, 1.0, min(b, 1.25));
+    float flare = smoothstep(1.0, 1.4, b);
+    // a landmark window holds well over a hundred lights, a house window a few dozen: the
+    // per-light strength of the brightest is a fraction, so a window still reads as a window
+    vAlpha = bright * glowAmt * mix(0.13, 0.0026, flare);
+    vStreak = flare;
+    if (glowAmt < 0.02 || bright < 0.02) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      gl_PointSize = 0.0;
+      return;
+    }
+    px *= mix(5.5, 17.0, flare);
+  #endif
+
     gl_Position = projectionMatrix * mv;
-    float size = uSize * (0.55 + r * 0.55) * (0.65 + min(b, 1.5) * 0.85) * (1.0 + transit * 0.25);
-    gl_PointSize = size * uPixelRatio * (10.0 / max(0.5, -mv.z));
+    gl_PointSize = px;
   }
 `;
 
 export const fragmentShader = /* glsl */ `
   varying vec3 vColor;
   varying float vAlpha;
+  varying float vStreak;
+  varying float vStretch;
 
   void main() {
-    vec2 c = gl_PointCoord - 0.5;
-    float d = length(c);
-    float core = smoothstep(0.5, 0.0, d);
+    vec2 s = gl_PointCoord - 0.5;
+
+  #ifdef HALO
+    // the flare sprites are large, so their glow is drawn tighter to stay a halo and not a fog
+    float glow = exp(-dot(s, s) * mix(30.0, 70.0, vStreak));
+    // a thin horizontal flare through the centre, fading out before the sprite's edge
+    float streak = exp(-(s.x * s.x * 14.0 + s.y * s.y * 1400.0)) * smoothstep(0.5, 0.12, abs(s.x)) * vStreak;
+    float a = (glow * 0.9 + streak * 0.8) * vAlpha;
+    vec3 tint = mix(vColor, vec3(1.0, 0.93, 0.8), streak * 0.35);
+    if (a < 0.0015) discard;
+    gl_FragColor = vec4(tint, a);
+  #else
+    // fast scrolling squeezes the sprite sideways, so each light becomes a short vertical streak
+    vec2 c = vec2(s.x * (1.0 + vStretch * 2.6), s.y);
+    float core = smoothstep(0.5, 0.0, length(c));
     float a = core * core * vAlpha;
     if (a < 0.004) discard;
     gl_FragColor = vec4(vColor, a);
+  #endif
   }
 `;

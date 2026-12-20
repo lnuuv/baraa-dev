@@ -13,10 +13,12 @@ interface Props {
   count: number;
   /** Reduced motion: no drift, no turbulence, formations change in one step. */
   still: boolean;
+  /** Draw the glow pass (a halo and a flare around the brightest lights). Off on phones and slow GPUs. */
+  halo: boolean;
 }
 
 /** Thousands of window lights that rebuild themselves for every scene of the page. */
-export default function ParticleWorld({ count, still }: Props) {
+export default function ParticleWorld({ count, still, halo }: Props) {
   const { camera, size, gl, invalidate } = useThree();
   const data = useMemo(() => buildFormations(count), [count]);
 
@@ -27,44 +29,60 @@ export default function ParticleWorld({ count, still }: Props) {
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(data.count * 3), 3));
     g.setAttribute("aMeta", new THREE.BufferAttribute(data.meta, 4));
     g.setAttribute("aLamp", new THREE.BufferAttribute(data.lamp, 1));
+    g.setAttribute("aWin", new THREE.BufferAttribute(data.win, 1));
     return g;
   }, [data]);
 
-  const material = useMemo(
-    () =>
+  // one set of uniforms feeds both passes, so the render loop only writes them once per frame
+  const uniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uScene: { value: 0 },
+      uIgnite: { value: 0 },
+      uDim: { value: 1 },
+      uFocus: { value: 0 },
+      uFloor: { value: 0 },
+      uOpen: { value: 0 },
+      uGlow: { value: 0 },
+      uHover: { value: 0 },
+      uMirror: { value: 1 },
+      uFit: { value: 1 },
+      uSpread: { value: 1 },
+      uSize: { value: 5 },
+      uPixelRatio: { value: 1 },
+      uCalm: { value: still ? 1 : 0 },
+      uVelocity: { value: 0 },
+      uMute: { value: 0 },
+      uPointer: { value: new THREE.Vector3(99, 99, 0) },
+      uPointerStrength: { value: 0 },
+      uLampY: { value: LAMP_CENTER_Y },
+    }),
+    [still]
+  );
+
+  const [material, haloMaterial] = useMemo(() => {
+    const make = (defines: Record<string, number>) =>
       new THREE.ShaderMaterial({
         vertexShader,
         fragmentShader,
+        defines,
         transparent: true,
         depthWrite: false,
         depthTest: false,
         blending: THREE.AdditiveBlending,
-        uniforms: {
-          uTime: { value: 0 },
-          uScene: { value: 0 },
-          uIgnite: { value: 0 },
-          uDim: { value: 1 },
-          uFocus: { value: 0 },
-          uFloor: { value: 0 },
-          uOpen: { value: 0 },
-          uGlow: { value: 0 },
-          uHover: { value: 0 },
-          uMirror: { value: 1 },
-          uFit: { value: 1 },
-          uSpread: { value: 1 },
-          uSize: { value: 5 },
-          uPixelRatio: { value: 1 },
-          uCalm: { value: still ? 1 : 0 },
-          uPointer: { value: new THREE.Vector3(99, 99, 0) },
-          uPointerStrength: { value: 0 },
-          uLampY: { value: LAMP_CENTER_Y },
-        },
-      }),
-    [still]
-  );
+        uniforms,
+      });
+    return [make({}), make({ HALO: 1 })] as const;
+  }, [uniforms]);
 
   useEffect(() => () => geometry.dispose(), [geometry]);
-  useEffect(() => () => material.dispose(), [material]);
+  useEffect(
+    () => () => {
+      material.dispose();
+      haloMaterial.dispose();
+    },
+    [material, haloMaterial]
+  );
 
   // the hillside signs are plain HTML links in the hero; the world only positions them
   const signs = useRef<{ el: HTMLElement; position: THREE.Vector3; half: number }[]>([]);
@@ -84,7 +102,7 @@ export default function ParticleWorld({ count, still }: Props) {
     for (const s of signs.current) s.half = s.el.offsetWidth / 2;
   }, [size.width]);
 
-  const s = useRef({ scene: 0, dim: 1, focus: 0, floor: 0, open: 0, glow: 0, hover: 0, dolly: 0, cx: 0, cy: 0, frames: 0 });
+  const s = useRef({ scene: 0, dim: 1, focus: 0, floor: 0, open: 0, glow: 0, hover: 0, dolly: 0, cx: 0, cy: 0, vel: 0, mute: 0, fov: 35, frames: 0 });
   const tmp = useMemo(() => ({ v: new THREE.Vector3(), p: new THREE.Vector3(), look: new THREE.Vector3() }), []);
 
   useFrame((_, rawDt) => {
@@ -101,6 +119,9 @@ export default function ParticleWorld({ count, still }: Props) {
     st.glow = ease(st.glow, world.glow, 2.2);
     st.hover = world.hover;
     st.dolly = ease(st.dolly, world.dolly, 3);
+    st.mute = ease(st.mute, world.mute, 3);
+    // scroll speed: quick to arrive, slow to settle, like a shutter closing again
+    st.vel = still ? 0 : damp(st.vel, clamp(world.velocity, -1, 1), Math.abs(world.velocity) > Math.abs(st.vel) ? 9 : 3.2, dt);
 
     const aspect = size.width / size.height;
     const fit = clamp(aspect / 1.55, 0.48, 1);
@@ -115,6 +136,8 @@ export default function ParticleWorld({ count, still }: Props) {
     u.uOpen.value = st.open;
     u.uGlow.value = st.glow;
     u.uHover.value = st.hover;
+    u.uVelocity.value = st.vel;
+    u.uMute.value = st.mute;
     u.uFit.value = fit;
     // two-column layouts (the CSS breakpoint is 900px): side formations sit in the middle of the
     // empty half, a quarter of the visible width from the centre; one column keeps them centred
@@ -132,6 +155,13 @@ export default function ParticleWorld({ count, still }: Props) {
     camera.position.set(st.cx, 0.9 + st.cy + dolly * 0.5, (portrait ? 15.5 : 14) - dolly * 5.5);
     tmp.look.set(0, -0.35 - dolly * 0.5, -2);
     camera.lookAt(tmp.look);
+    // a quick scroll opens the lens a little, the way a camera "kicks" on a fast move
+    const fov = 35 + Math.abs(st.vel) * 6;
+    if (Math.abs(fov - st.fov) > 0.01) {
+      st.fov = fov;
+      (camera as THREE.PerspectiveCamera).fov = fov;
+      camera.updateProjectionMatrix();
+    }
     camera.updateMatrixWorld();
 
     // the pointer as a torch, projected onto the z = 0 plane
@@ -165,5 +195,10 @@ export default function ParticleWorld({ count, still }: Props) {
     }
   });
 
-  return <points geometry={geometry} material={material} frustumCulled={false} />;
+  return (
+    <>
+      {halo && <points geometry={geometry} material={haloMaterial} frustumCulled={false} renderOrder={0} />}
+      <points geometry={geometry} material={material} frustumCulled={false} renderOrder={1} />
+    </>
+  );
 }

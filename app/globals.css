@@ -131,6 +131,26 @@ body::after {
   pointer-events: none;
 }
 
+/* light spilling out of the door in the process scene; its opacity is driven by the scroll */
+.rays {
+  position: fixed;
+  inset: -25%;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: screen;
+  background:
+    repeating-conic-gradient(from 0deg at 50% 53%, transparent 0deg 4deg, rgb(255 190 95 / 0.1) 5.2deg 5.9deg, transparent 7.4deg 11deg),
+    repeating-conic-gradient(from 7deg at 50% 53%, transparent 0deg 9deg, rgb(255 214 150 / 0.07) 10.2deg 10.9deg, transparent 12.6deg 19deg);
+  -webkit-mask-image: radial-gradient(ellipse 46% 52% at 50% 53%, #000 0%, rgb(0 0 0 / 0.55) 30%, transparent 72%);
+  mask-image: radial-gradient(ellipse 46% 52% at 50% 53%, #000 0%, rgb(0 0 0 / 0.55) 30%, transparent 72%);
+  animation: rays-sway 16s ease-in-out infinite alternate;
+}
+@keyframes rays-sway {
+  from { transform: rotate(-2.2deg) scale(1); }
+  to { transform: rotate(2.2deg) scale(1.06); }
+}
+
 .film {
   position: relative;
   z-index: 2;
@@ -626,6 +646,13 @@ html[lang="ar"] .mask {
 .hero-char {
   display: inline-block;
   will-change: transform;
+  /* the cursor torch (--lit, 0 → 1) warms a letter and lifts it a hair; the lift uses the
+     separate `translate` property so it never fights the intro's own transform */
+  color: color-mix(in srgb, var(--hot, var(--accent)) calc(var(--lit, 0) * 100%), currentColor);
+  translate: 0 calc(var(--lit, 0) * -0.028em);
+}
+.hero-word-lit {
+  --hot: #fff1d2;
 }
 .hero-bottom {
   display: flex;
@@ -813,6 +840,23 @@ html[lang="ar"] .case-title {
     0 40px 120px -40px rgb(0 0 0 / 0.85),
     0 0 90px -30px color-mix(in srgb, var(--tone) 45%, transparent);
   will-change: clip-path;
+}
+/* a soft sheen that follows the pointer across the window, tinted by the project's light */
+.case-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: radial-gradient(26rem circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--tone) 24%, transparent), transparent 62%);
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+@media (hover: hover) and (pointer: fine) {
+  .case-frame:hover::after {
+    opacity: 1;
+  }
 }
 .frame-bar {
   display: flex;
@@ -1889,6 +1933,9 @@ html[lang="ar"] .cursor-ring span {
   }
   body::after {
     animation: none;
+  }
+  .rays {
+    display: none;
   }
   .marquees {
     display: none;
