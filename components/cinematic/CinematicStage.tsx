@@ -1,0 +1,55 @@
+"use client";
+import dynamic from "next/dynamic";
+import { Component, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { FAIL_EVENT } from "@/lib/world";
+
+/** If the 3D stage throws (no context, a driver error), the page falls back to its stills. */
+class StageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.warn("cinematic: the 3D stage failed; showing the still version", error);
+    document.documentElement.classList.remove("cine");
+    window.dispatchEvent(new Event(FAIL_EVENT));
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+// The 3D world is the heaviest part of the page: never on the server, loaded after hydration.
+const CinematicCanvas = dynamic(() => import("./canvas/CinematicCanvas"), { ssr: false });
+
+// `cine` is set on <html> before first paint (components/RootDocument.tsx) when the browser has
+// WebGL 2 and motion is allowed; it is removed again if the GPU fails later.
+const subscribe = (cb: () => void) => {
+  window.addEventListener(FAIL_EVENT, cb);
+  return () => window.removeEventListener(FAIL_EVENT, cb);
+};
+const isCine = () => document.documentElement.classList.contains("cine");
+
+/** Mounts the WebGL stage of the film, and renders it only while the film is on screen. */
+export default function CinematicStage({ arabic }: { arabic: boolean }) {
+  const cine = useSyncExternalStore(subscribe, isCine, () => false);
+  const [active, setActive] = useState(true);
+
+  useEffect(() => {
+    if (!cine) return;
+    const reel = document.querySelector("[data-reel]");
+    if (!reel) return;
+    const io = new IntersectionObserver(([entry]) => setActive(entry.isIntersecting), { rootMargin: "100px 0px" });
+    io.observe(reel);
+    return () => io.disconnect();
+  }, [cine]);
+
+  if (!cine) return null;
+  return (
+    <div className="reel-canvas" aria-hidden="true">
+      <StageBoundary>
+        <CinematicCanvas arabic={arabic} active={active} />
+      </StageBoundary>
+    </div>
+  );
+}
