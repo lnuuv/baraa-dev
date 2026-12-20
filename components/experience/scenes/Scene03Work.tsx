@@ -112,6 +112,19 @@ export default function Scene03Work({ t, lang }: { t: Copy; lang: Lang }) {
           </article>
         );
       })}
+
+      <aside className="plot" aria-labelledby="plot-title" data-reveal>
+        <p className="plot-note mono">{t.work.plot.note}</p>
+        <h3 id="plot-title" className="plot-title">
+          {t.work.plot.title}
+        </h3>
+        <p className="plot-text">{t.work.plot.text}</p>
+        <a className="btn btn-primary" href="#contact" data-magnetic>
+          <span className="btn-label" data-text={t.work.plot.cta}>
+            {t.work.plot.cta}
+          </span>
+        </a>
+      </aside>
     </section>
   );
 }

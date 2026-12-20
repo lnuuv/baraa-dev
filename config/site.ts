@@ -9,7 +9,7 @@ export const site = {
   whatsappDisplay: "+962 79 734 4814",
   instagram: "https://www.instagram.com/_lnuuv/",
   snapchat: "https://www.snapchat.com/@l_nuuv",
-  url: "", // the final public address, once there is one
+  url: "https://dev-baraa.vercel.app", // public address (Vercel production domain)
   city: { timeZone: "Asia/Amman", coords: "31.95° N · 35.91° E" },
 } as const;
 

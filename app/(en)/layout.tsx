@@ -8,14 +8,18 @@ import "../globals.css";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import RootDocument from "@/components/RootDocument";
+import { site } from "@/config/site";
 import { copy } from "@/content/copy";
 
 const t = copy.en;
 
 export const metadata: Metadata = {
+  metadataBase: new URL(site.url),
   title: t.meta.title,
   description: t.meta.description,
-  openGraph: { title: t.meta.title, description: t.meta.description, type: "website", locale: "en_US" },
+  alternates: { canonical: "/", languages: { en: "/", ar: "/ar", "x-default": "/" } },
+  openGraph: { title: t.meta.title, description: t.meta.description, type: "website", locale: "en_US", url: "/", siteName: site.name },
+  twitter: { card: "summary_large_image", title: t.meta.title, description: t.meta.description },
 };
 
 export const viewport: Viewport = { themeColor: "#05050f", colorScheme: "dark" };

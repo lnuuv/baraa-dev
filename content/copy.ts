@@ -63,6 +63,12 @@ const en = {
     loading: "Loading the site…",
     toolsHeading: "Tools and role",
     notListed: "Tools not listed for this project.",
+    plot: {
+      note: "Empty plot · Project 3",
+      title: "Build your business",
+      text: "The next window is still scaffolding. Tell me what you do and what you need, and we start laying the first floor.",
+      cta: "Start the build",
+    },
   },
   services: {
     eyebrow: "Services",
@@ -201,6 +207,12 @@ const ar: Copy = {
     loading: "جارٍ تحميل الموقع…",
     toolsHeading: "الأدوات ودوري",
     notListed: "لم تُذكر تقنيات لهذا المشروع.",
+    plot: {
+      note: "قطعة أرض فارغة · المشروع الثالث",
+      title: "ابنِ مشروعك",
+      text: "النافذة التالية ما زالت سقالات. أخبرني بما تعمله وما تحتاجه، ونبدأ بوضع الطابق الأول.",
+      cta: "ابدأ البناء",
+    },
   },
   services: {
     eyebrow: "الخدمات",
