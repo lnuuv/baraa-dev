@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
+import ViewControls from "@/components/experience/ViewControls";
+import type { Copy } from "@/content/copy";
 import { getLenis } from "@/lib/scroll";
 
 /** Small screens: a menu button that opens the sections as large, full-screen links. */
-export default function MobileMenu({ links, label, navLabel }: { links: [string, string][]; label: string; navLabel: string }) {
+export default function MobileMenu({ links, label, navLabel, controls }: { links: [string, string][]; label: string; navLabel: string; controls: Copy["controls"] }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
@@ -59,6 +61,7 @@ export default function MobileMenu({ links, label, navLabel }: { links: [string,
             </a>
           ))}
         </nav>
+        <ViewControls t={controls} labelled />
       </div>
     </>
   );

@@ -4,6 +4,7 @@ import Cursor from "./Cursor";
 import Hud from "./Hud";
 import Preloader from "./Preloader";
 import SceneManager from "./SceneManager";
+import ViewControls from "./ViewControls";
 
 /**
  * Everything that makes the page a film rather than a document: the opening title, the HUD, the
@@ -15,6 +16,7 @@ export default function Experience({ t, ar }: { t: Copy; ar: boolean }) {
     <>
       <Preloader t={t.preloader} />
       <Hud t={t.hud} film={t.film.beats} />
+      <ViewControls t={t.controls} />
       <Cursor />
       <SceneManager ar={ar} />
     </>

@@ -134,12 +134,6 @@ export default function ContactForm({ t, send }: { t: Copy["contact"]["form"]; s
         </noscript>
       </form>
       <div className="lamp" data-glow={lit} aria-hidden="true">
-        <div className="lamp-window">
-          <i />
-          <i />
-          <i />
-          <i />
-        </div>
         <p className="lamp-status mono">
           <span className="lamp-dots">
             {[0, 1, 2].map((i) => (

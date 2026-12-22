@@ -7,6 +7,7 @@ import type { Copy, Lang } from "@/content/copy";
 import { projects } from "@/content/projects";
 import { FILM_UNITS } from "@/lib/cinematic/shots";
 import CinematicStage from "./CinematicStage";
+import WallText from "./WallText";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -18,8 +19,8 @@ const PINS = [
 
 /**
  * The film: one tall section whose stage stays on screen while the scroll drives the camera from
- * the city, back through the studio window, down the corridor, past the developer and the three
- * project worlds, into the bright hall.
+ * the city, back through the studio window, along the corridor and its three project windows, past
+ * the developer into the final room, and out through its door back to the first frame.
  *
  * All of its text is plain server-rendered HTML in reading order. With WebGL and motion it sits
  * over the 3D stage as timed overlays; without them (`html:not(.cine)`) the same markup becomes
@@ -93,36 +94,7 @@ export default function CinematicFilm({ t, lang }: { t: Copy; lang: Lang }) {
           </h2>
         </section>
 
-        {/* 03 · the developer */}
-        <section id="developer" className="beat beat-dev" data-beat="developer" aria-labelledby="dev-title">
-          <div className="beat-still beat-still-dev" aria-hidden="true">
-            <span className="still-name" dir="ltr">
-              <span>ALBARAA</span> <span>AMMAR</span>
-            </span>
-            <span className="still-torch" />
-            <svg className="still-figure" viewBox="0 0 100 260" focusable="false">
-              {/* a hooded figure, hands in the front pocket, no face: the still of the 3D developer */}
-              <ellipse cx="50" cy="27" rx="16" ry="19" />
-              <path d="M22 62q28-20 56 0l5 66q-33 9-66 0z" />
-              <path d="M30 124l4 124h13l3-96 3 96h13l4-124z" />
-              <path d="M31 246h17v8H27q0-6 4-8zM52 246h17q4 2 4 8H52z" />
-            </svg>
-          </div>
-          <h2 id="dev-title" className="sr-only">
-            {t.footer.name}
-          </h2>
-          <p className="sr-only">{f.developer.alt}</p>
-          <div className="dev-caption">
-            <p className="eyebrow">{f.developer.eyebrow}</p>
-            <p className="dev-line">{f.developer.line}</p>
-            <p className="dev-hint mono" aria-hidden="true">
-              <span className="hint-mouse">{f.developer.hint}</span>
-              <span className="hint-touch">{f.developer.hintTouch}</span>
-            </p>
-          </div>
-        </section>
-
-        {/* 04–05 · the two lit windows */}
+        {/* 03–04 · the first two windows */}
         <div id="work" className="beat-group">
           {projects.map((p, i) => {
             const x = p.text[lang];
@@ -195,7 +167,7 @@ export default function CinematicFilm({ t, lang }: { t: Copy; lang: Lang }) {
             );
           })}
 
-          {/* 06 · the project that is not built yet */}
+          {/* 05 · the third window: the project that is not built yet */}
           <aside id="new-business" className="beat beat-build" data-beat="yours" aria-labelledby="build-title">
             <p className="mono build-note">{f.build.note}</p>
             <h3 id="build-title" className="build-title">
@@ -211,7 +183,47 @@ export default function CinematicFilm({ t, lang }: { t: Copy; lang: Lang }) {
           </aside>
         </div>
 
+        {/* 06 · the developer */}
+        <section id="developer" className="beat beat-dev" data-beat="developer" aria-labelledby="dev-title">
+          <div className="beat-still beat-still-dev" aria-hidden="true">
+            <span className="still-name" dir="ltr">
+              <span>ALBARAA</span> <span>AMMAR</span>
+            </span>
+            {/* a frame of the film itself: the 3D figure in his light */}
+            <Image className="still-figure" src="/figure/albaraa.webp" alt="" width={828} height={1035} sizes="(min-width: 900px) 26rem, 70vw" />
+          </div>
+          <h2 id="dev-title" className="sr-only">
+            {t.footer.name}
+          </h2>
+          <p className="sr-only">{f.developer.alt}</p>
+          <div className="dev-caption">
+            <p className="eyebrow">{f.developer.eyebrow}</p>
+            <p className="dev-line">{f.developer.line}</p>
+            <p className="dev-hint mono" aria-hidden="true">
+              <span className="hint-mouse">{f.developer.hint}</span>
+              <span className="hint-touch">{f.developer.hintTouch}</span>
+            </p>
+          </div>
+        </section>
+
         <p className="reel-still-note mono">{f.still}</p>
+
+        {/* 07 · the room: everything else is written on its wall */}
+        <WallText t={t} />
+
+        {/* 08 · the way out (only the film has a door) */}
+        <section className="beat beat-door" data-beat="door" aria-labelledby="door-title">
+          <p className="eyebrow">{f.door.eyebrow}</p>
+          <h2 id="door-title" className="door-title">
+            {f.door.title}
+          </h2>
+          <a className="btn btn-primary" href="#top" data-home data-magnetic>
+            <span className="btn-label" data-text={f.door.cta}>
+              {f.door.cta}
+            </span>
+          </a>
+        </section>
+
         <div className="reel-fade" aria-hidden="true" data-reel-fade />
         <a className="reel-skip mono" href="#services" aria-label={f.skipAria} data-reel-skip>
           {f.skip} <span aria-hidden="true">↓</span>

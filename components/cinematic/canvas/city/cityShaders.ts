@@ -236,7 +236,9 @@ export const skyFragment = /* glsl */ `
 uniform float uTime;
 uniform vec3 uHorizon;
 varying vec3 vDir;
-float sh( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
+// (the rounding keeps the compiler from folding the +1 of a neighbouring cell into the dot product,
+// which gave that cell another value on its other side and cut the clouds along straight lines)
+float sh( vec2 p ) { return fract( sin( dot( floor( p + 0.5 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
 float sn( vec2 p ) {
   vec2 i = floor( p ); vec2 f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
   return mix( mix( sh( i ), sh( i + vec2( 1, 0 ) ), f.x ), mix( sh( i + vec2( 0, 1 ) ), sh( i + vec2( 1, 1 ) ), f.x ), f.y );

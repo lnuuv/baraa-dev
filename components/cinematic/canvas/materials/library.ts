@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { TIERS, type Tier } from "@/lib/cinematic/quality";
 import { arch, type ArchOptions } from "./arch";
-import { bakeMaps, type MaterialMaps, type RecipeId } from "./textures";
+import { Baker, type MaterialMaps, type RecipeId } from "./textures";
 
 export interface SurfaceOptions extends Partial<ArchOptions> {
   color?: THREE.ColorRepresentation;
@@ -24,12 +24,16 @@ export class Library {
   private cache = new Map<string, THREE.MeshStandardMaterial>();
   private extra: { dispose: () => void }[] = [];
   private size: number;
+  private baker: Baker;
 
-  constructor(
-    private gl: THREE.WebGLRenderer,
-    tier: Tier
-  ) {
+  constructor(gl: THREE.WebGLRenderer, tier: Tier) {
     this.size = TIERS[tier].texture;
+    this.baker = new Baker(gl);
+  }
+
+  /** Compiles what these recipes need without blocking the page. */
+  prepare(recipes: readonly RecipeId[]) {
+    return this.baker.prepare(recipes);
   }
 
   /** The baked maps of a recipe (baked on first use). */
@@ -37,7 +41,7 @@ export class Library {
     let m = this.maps.get(recipe);
     if (!m) {
       const size = HERO.includes(recipe) ? this.size : Math.max(256, this.size / 2);
-      m = bakeMaps(this.gl, recipe, size, 1);
+      m = this.baker.bake(recipe, size);
       this.maps.set(recipe, m);
     }
     return m;
@@ -98,6 +102,7 @@ export class Library {
     this.cache.forEach((m) => m.dispose());
     this.maps.forEach((m) => m.dispose());
     this.extra.forEach((e) => e.dispose());
+    this.baker.dispose();
     this.cache.clear();
     this.maps.clear();
   }

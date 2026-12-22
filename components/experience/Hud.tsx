@@ -4,38 +4,42 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import AmmanTime from "@/components/ui/AmmanTime";
 import type { Copy } from "@/content/copy";
+import { filmChapters } from "@/lib/cinematic/film";
 import { BEATS } from "@/lib/cinematic/shots";
-import { world } from "@/lib/world";
 
 const FPS = 24;
 const pad = (n: number) => String(n).padStart(2, "0");
-const SECTIONS = ["services", "process", "about", "contact"] as const;
+/** The chapters written on the wall of the final room, between the film's last two beats. */
+const WALL = ["services", "design", "process", "about", "tools", "contact"] as const;
 
 /**
- * A camera-monitor overlay: the current scene (the film's beats, then the page's sections),
- * a scroll-driven timecode and Amman's local time.
+ * A camera-monitor overlay: the current chapter, a scroll-driven timecode and Amman's local time.
  */
 export default function Hud({ t, film }: { t: Copy["hud"]; film: Copy["film"]["beats"] }) {
   const index = useRef<HTMLElement>(null);
   const label = useRef<HTMLSpanElement>(null);
   const bar = useRef<HTMLElement>(null);
   const code = useRef<HTMLSpanElement>(null);
-  const names = useMemo(() => [...BEATS.map((b) => film[b.id]), ...SECTIONS.map((s) => t.scenes[s])], [film, t]);
+  const chapters = useMemo(() => {
+    const beats = BEATS.map((b) => ({ id: b.id as string, name: film[b.id] }));
+    const wall = WALL.map((id) => ({ id: id as string, name: t.scenes[id] }));
+    return [...beats.slice(0, -1), ...wall, beats[beats.length - 1]];
+  }, [film, t]);
 
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
     let max = 1;
-    let reelEnd = 0;
-    let tops: number[] = [];
-    let beatTops: number[] = [];
+    // where each chapter starts, in px of scroll (Infinity: this version of the page has no such place)
+    let starts: number[] = [];
     const measure = () => {
       max = Math.max(1, ScrollTrigger.maxScroll(window));
-      const reel = document.querySelector<HTMLElement>("[data-reel]");
-      reelEnd = reel ? reel.offsetTop + reel.offsetHeight - window.innerHeight : 0;
-      const top = (el: Element | null) => (el ? el.getBoundingClientRect().top + window.scrollY : Infinity);
-      tops = SECTIONS.map((id) => top(document.getElementById(id)));
-      // the still version of the film: each beat is a block of the page
-      beatTops = BEATS.map((b) => top(document.querySelector(`[data-beat="${b.id}"]`)));
+      const places = new Map(filmChapters().map((c) => [c.id, c.at]));
+      starts = chapters.map(({ id }) => {
+        if (places.size) return places.get(id) ?? Infinity;
+        const el = document.querySelector(`[data-chapter="${id}"], [data-beat="${id}"]`);
+        const box = el?.getBoundingClientRect();
+        return box && box.height > 0 ? box.top + window.scrollY - window.innerHeight * 0.45 : Infinity;
+      });
     };
     measure();
     ScrollTrigger.addEventListener("refresh", measure);
@@ -51,24 +55,14 @@ export default function Hud({ t, film }: { t: Copy["hud"]; film: Copy["film"]["b
         const secs = Math.floor(f / FPS);
         code.current.textContent = `00:${pad(Math.floor(secs / 60))}:${pad(secs % 60)}:${pad(f % FPS)}`;
       }
-      const cine = document.documentElement.classList.contains("cine");
-      const line = y + window.innerHeight * 0.45;
-      let current = Math.min(world.beat, BEATS.length - 1);
-      if (!cine) {
-        current = 0;
-        beatTops.forEach((top, i) => {
-          if (line >= top) current = i;
-        });
-      }
-      if (!cine || y > reelEnd - 2) {
-        tops.forEach((top, i) => {
-          if (line >= top) current = BEATS.length + i;
-        });
-      }
+      let current = 0;
+      starts.forEach((at, i) => {
+        if (y + 1 >= at) current = i;
+      });
       if (current !== scene) {
         scene = current;
         if (index.current) index.current.textContent = pad(scene + 1);
-        if (label.current) label.current.textContent = names[scene];
+        if (label.current) label.current.textContent = chapters[scene].name;
       }
     };
     gsap.ticker.add(tick);
@@ -76,21 +70,21 @@ export default function Hud({ t, film }: { t: Copy["hud"]; film: Copy["film"]["b
       gsap.ticker.remove(tick);
       ScrollTrigger.removeEventListener("refresh", measure);
     };
-  }, [names]);
+  }, [chapters]);
 
   return (
     <div className="hud" aria-hidden="true">
       <span className="hud-scene">
         <span className="hud-dim">{t.scene}</span> <b ref={index}>01</b>
-        <span className="hud-dim">/{pad(names.length)}</span>
+        <span className="hud-dim">/{pad(chapters.length)}</span>
         <span className="hud-label" ref={label}>
-          {names[0]}
+          {chapters[0].name}
         </span>
       </span>
       <span className="hud-track">
         <i ref={bar} />
-        {names.map((n) => (
-          <em key={n} />
+        {chapters.map((c) => (
+          <em key={c.id} />
         ))}
       </span>
       <span className="hud-code" ref={code} dir="ltr">

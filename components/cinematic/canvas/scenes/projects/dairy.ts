@@ -6,16 +6,16 @@ import type { Kit } from "../../kit";
 import { glassMaterial, glowMaterial, setGlow, type Library } from "../../materials/library";
 import { FONT, signTexture } from "../../materials/signs";
 import { TILE } from "../../materials/textures";
-import { clippedTree, courtShell, imageTexture } from "./court";
+import { clippedTree, imageTexture } from "./street";
 
 /**
- * Al-Ban Marj Al-Hamam — a dairy and food shop: a limestone shop pavilion in a paved courtyard,
+ * Al-Ban Marj Al-Hamam — a dairy and food shop on the ground floor of a small limestone building:
  * a deep green canopy, a lit bilingual sign, and through the glass the things it sells (milk,
- * cheese, olives, pantry jars). On a lightbox, the project's own artwork.
+ * cheese, olives, pantry jars). Churns and crates stand outside; two flats above are lit. On a
+ * lightbox, the project's own artwork. (Local coordinates: the street kit turns it to the window.)
  */
 export function buildDairy(kit: Kit, lib: Library, cx: number, arabic: boolean, details: boolean) {
   const Z = ZONE.dairy;
-  courtShell(kit, lib, cx, Z, lib.surface("paving", Z, { color: "#e8dcc8", aoRadius: 0.8, aoStrength: 0.55 }), TILE.paving);
 
   const stone = lib.surface("limestone", Z, { color: "#efe4d0", aoRadius: 0.9, aoStrength: 0.5 });
   const white = lib.surface("plaster", Z, { color: "#f4efe6" });
@@ -37,7 +37,22 @@ export function buildDairy(kit: Kit, lib: Library, cx: number, arabic: boolean, 
     stone,
     TILE.limestone
   );
-  kit.boxes([{ min: [p.x0 - 0.15, p.h, p.z0 - 0.15], max: [p.x1 + 0.15, p.h + 0.3, p.z1 + 0.15] }], lib.surface("concrete", Z, { color: "#d8d0c4" }), TILE.concrete);
+  // two floors of flats above the shop: stone, tall windows with warm rooms behind some of them
+  const top = 11.3;
+  kit.boxes(
+    [
+      { min: [p.x0, p.h, p.z0 + 0.1], max: [p.x1, top, p.z1] },
+      { min: [p.x0 - 0.12, p.h, p.z0 - 0.14], max: [p.x1 + 0.12, p.h + 0.24, p.z0 + 0.1] },
+      { min: [p.x0 - 0.12, top, p.z0 - 0.08], max: [p.x1 + 0.12, top + 0.22, p.z0 + 0.5] },
+      ...[-3.3, -1.1, 1.1, 3.3].flatMap((wx) => [5.55, 8.75].map((wy): Box => ({ min: [cx + wx - 0.72, wy - 0.14, p.z0 - 0.06], max: [cx + wx + 0.72, wy, p.z0 + 0.1] }))),
+    ],
+    stone,
+    TILE.limestone
+  );
+  const flat = (wx: number, wy: number): Box => ({ min: [cx + wx - 0.55, wy, p.z0 + 0.04], max: [cx + wx + 0.55, wy + 1.75, p.z0 + 0.12] });
+  kit.boxes([flat(-3.3, 5.55), flat(1.1, 8.75)], kit.own(glowMaterial("#ffca90", 0.6)));
+  kit.boxes([flat(3.3, 5.55), flat(-1.1, 5.55), flat(-3.3, 8.75)], kit.own(glowMaterial("#e0b080", 0.14)));
+  kit.boxes([flat(1.1, 5.55), flat(-1.1, 8.75), flat(3.3, 8.75)], lib.plain(Z, { color: "#0b0b0d", roughness: 0.14, metalness: 0.2 }, { macro: 0 }));
   // interior: pale stone floor, white walls, ceiling
   kit.boxes([{ min: [p.x0 + 0.35, 0, p.z0 + 0.35], max: [p.x1 - 0.35, 0.02, p.z1 - 0.35] }], lib.surface("limestone", Z, { color: "#f6f0e4" }), TILE.limestone);
   kit.boxes(
@@ -68,7 +83,9 @@ export function buildDairy(kit: Kit, lib: Library, cx: number, arabic: boolean, 
   if (arabic) signLines.reverse();
   const signTex = kit.own(signTexture(signLines, { w: 2048, h: 400, color: "#fff4e0" }));
   const signMat = kit.own(glowMaterial("#ffe9c8", 2.6, signTex, true));
-  kit.plane([cx, 4.02, p.z0 - 0.01], [6.6, 1.29], "-z", signMat);
+  // it stands on the canopy's front edge, so the canopy never hides it from the corridor
+  kit.plane([cx, 4.0, 13.99], [6.6, 1.29], "-z", signMat);
+  kit.boxes([cbox(cx - 2.6, 3.62, 14.03, 0.03, 0.4, 0.03), cbox(cx + 2.6, 3.62, 14.03, 0.03, 0.4, 0.03), cbox(cx, 3.47, 14.03, 5.4, 0.03, 0.03)], green);
 
   /* ------------------------------------------------ inside: shelves, a fridge counter, the produce */
   const shelf: Box[] = [];
@@ -158,12 +175,39 @@ export function buildDairy(kit: Kit, lib: Library, cx: number, arabic: boolean, 
   lb.rotation.y = 0.35; // turned toward the corridor
   kit.add(lb);
 
-  if (details) {
-    clippedTree(kit, lib, Z, cx - 4.7, 9.9);
-    clippedTree(kit, lib, Z, cx + 5.35, 20.2, 0.9);
+  if (details) clippedTree(kit, lib, Z, cx - 5.4, 12.2, 0.9);
+  // outside the door: steel milk churns, and crates of olives and jars under the canopy
+  const churn = (x: number, z: number) => [cylinderAt(x, 0, z, 0.19, 0.2, 0.5, 20), cylinderAt(x, 0.5, z, 0.11, 0.19, 0.13, 20), cylinderAt(x, 0.63, z, 0.13, 0.12, 0.1, 20)];
+  kit.mesh(merge([...churn(cx - 3.55, 14.75), ...churn(cx - 3.05, 14.95), ...churn(cx - 3.35, 14.3)]), lib.plain(Z, { color: "#b9bcc0", roughness: 0.28, metalness: 1 }));
+  const crates: Box[] = [];
+  const crate = (x: number, y: number, z: number) => {
+    for (const oy of [0.02, 0.13, 0.24]) {
+      crates.push({ min: [x - 0.32, y + oy, z - 0.22], max: [x + 0.32, y + oy + 0.08, z - 0.2] }, { min: [x - 0.32, y + oy, z + 0.2], max: [x + 0.32, y + oy + 0.08, z + 0.22] });
+      crates.push({ min: [x - 0.32, y + oy, z - 0.22], max: [x - 0.3, y + oy + 0.08, z + 0.22] }, { min: [x + 0.3, y + oy, z - 0.22], max: [x + 0.32, y + oy + 0.08, z + 0.22] });
+    }
+    crates.push({ min: [x - 0.32, y, z - 0.22], max: [x + 0.32, y + 0.02, z + 0.22] });
+  };
+  const olives: THREE.BufferGeometry[] = [];
+  const o = rng(17);
+  for (const [bx, by, bz] of [
+    [cx + 2.5, 0.42, 14.9],
+    [cx + 3.25, 0.42, 14.9],
+    [cx + 2.5, 0, 14.9],
+    [cx + 3.25, 0, 14.9],
+    [cx + 2.85, 0, 14.35],
+  ]) {
+    crate(bx, by, bz);
+    if (by === 0 && bz > 14.5) continue; // the ones underneath are covered
+    for (let i = 0; i < (details ? 42 : 16); i++) {
+      const g = new THREE.IcosahedronGeometry(0.045, 1);
+      g.scale(1, 0.85, 1.25);
+      g.rotateY(o() * 3);
+      g.translate(bx + (o() - 0.5) * 0.5, by + 0.3 + o() * 0.06, bz + (o() - 0.5) * 0.32);
+      olives.push(g);
+    }
   }
-  // a low stone bench facing the shop
-  kit.boxes([{ min: [cx - 1.6, 0, 9.6], max: [cx + 1.6, 0.45, 10.1] }], stone, TILE.limestone);
+  kit.boxes(crates, lib.surface("oak", Z, { color: "#c9ad82" }), TILE.oak);
+  kit.mesh(merge(olives), lib.plain(Z, { color: "#4a5524", roughness: 0.35, metalness: 0 }, { macro: 0.8 }));
 
   return () => {
     const k = 0.35 + 0.65 * world.p1;

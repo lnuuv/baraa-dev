@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { TIERS, type Tier } from "@/lib/cinematic/quality";
+import { world } from "@/lib/world";
 import { rng } from "../geometry";
 import { makeBuildings, makeFarLights, makeStreetLights, makeTraffic, terrainHeight, VALLEY_ROADS } from "./cityData";
 import {
@@ -199,8 +200,8 @@ export default function AmmanCity({ tier }: { tier: Tier }) {
     [terrain, buildings, street, far, traffic, roads, roofs]
   );
 
-  useFrame((state, dt) => {
-    time.value += Math.min(dt, 0.1);
+  useFrame((state) => {
+    time.value = world.clock;
     const cam = state.camera as THREE.PerspectiveCamera;
     const h = state.size.height * gl.getPixelRatio();
     scale.value = h / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2));

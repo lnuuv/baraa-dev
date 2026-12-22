@@ -43,7 +43,7 @@ export default function Header({ t }: { t: Copy }) {
             {t.nav.cta}
           </span>
         </a>
-        <MobileMenu links={[...links, ["#contact", t.nav.cta]]} label={t.nav.menu} navLabel={t.nav.aria} />
+        <MobileMenu links={[...links, ["#contact", t.nav.cta]]} label={t.nav.menu} navLabel={t.nav.aria} controls={t.controls} />
       </div>
     </header>
   );

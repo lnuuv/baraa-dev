@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { world } from "@/lib/world";
 import { boxGeometry, cbox, merge, rng, tubeBetween, type Vec3 } from "../geometry";
 import { FONT, signTexture } from "../materials/signs";
 import { terrainHeight } from "./cityData";
@@ -23,7 +24,7 @@ const glowMat = (color: THREE.ColorRepresentation, intensity: number, map?: THRE
   new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity), map: map ?? null, transparent: Boolean(map), fog: true, depthWrite: !map });
 
 /** One-off buildings drawn with the city's facade shader (so they belong to the same city). */
-function facade(boxes: { box: ReturnType<typeof cbox>; lit: number; shop?: boolean; seed: number; tint: Vec3 }[]) {
+export function facade(boxes: { box: ReturnType<typeof cbox>; lit: number; shop?: boolean; seed: number; tint: Vec3 }[]) {
   const geo = new THREE.BoxGeometry(1, 1, 1);
   geo.translate(0, 0.5, 0);
   const mat = new THREE.ShaderMaterial({
@@ -215,8 +216,8 @@ export default function Landmarks({ arabic }: { arabic: boolean }) {
 
   useEffect(() => () => scene.dispose(), [scene]);
 
-  useFrame((state) => {
-    const t = state.clock.elapsedTime;
+  useFrame(() => {
+    const t = world.clock;
     scene.group.traverse((o) => {
       if (o.userData.blink && o instanceof THREE.Mesh) {
         const on = Math.sin(t * (Math.PI * 2) / o.userData.blink) > 0.35 ? 1 : 0.08;

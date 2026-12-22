@@ -21,8 +21,9 @@ export default function CameraRig({ arabic }: { arabic: boolean }) {
     const cam = state.camera as THREE.PerspectiveCamera;
     const dt = Math.min(delta, 0.1);
     const s = track.sample(world.time);
-    const t = state.clock.elapsedTime;
-    const lens = s.fov / 40;
+    const t = world.clock;
+    // perfectly still while the wall is read; otherwise scaled by the lens
+    const lens = (s.fov / 40) * (1 - world.reading);
 
     const p = world.pointer;
     const wantX = p.active && !p.touch ? p.x : 0;
@@ -44,7 +45,7 @@ export default function CameraRig({ arabic }: { arabic: boolean }) {
     let fov = s.fov;
     if (aspect < REF_ASPECT) {
       // keep most of the horizontal framing on narrow screens (fully would distort a wide shot)
-      const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(fov) / 2) * Math.pow(REF_ASPECT / aspect, 0.65));
+      const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(fov) / 2) * Math.pow(REF_ASPECT / aspect, 0.65 * s.wide));
       fov = Math.min(80, THREE.MathUtils.radToDeg(half * 2));
     }
     cam.fov = fov;
@@ -53,7 +54,7 @@ export default function CameraRig({ arabic }: { arabic: boolean }) {
     // lens shift makes room for text: sideways on landscape screens, upward on portrait ones
     const landscape = aspect >= 1;
     const sx = landscape ? s.shiftX * (arabic ? -1 : 1) : 0;
-    const sy = landscape ? s.shiftY * 0.25 : s.shiftY;
+    const sy = landscape && s.shiftY > 0 ? s.shiftY * 0.25 : s.shiftY;
     if (Math.abs(sx) > 1e-4 || Math.abs(sy) > 1e-4) cam.setViewOffset(width, height, -sx * width, sy * height, width, height);
     else if (cam.view) cam.clearViewOffset();
     cam.updateProjectionMatrix();
