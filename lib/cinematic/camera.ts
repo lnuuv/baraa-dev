@@ -20,6 +20,8 @@ export interface CameraSample {
   fov: number;
   shiftX: number;
   shiftY: number;
+  /** How much narrow screens open the lens up (0 = not at all). */
+  wide: number;
 }
 
 /** Fritsch–Carlson monotone cubic interpolation through (xs[i], ys[i]); xs strictly increasing. */
@@ -104,6 +106,7 @@ export function buildCameraTrack(shots: readonly Shot[] = SHOTS) {
   const fovAt = monotone(ks, shots.map((s) => Math.log(s.fov)));
   const shiftXAt = monotone(ks, shots.map((s) => s.shift?.[0] ?? 0));
   const shiftYAt = monotone(ks, shots.map((s) => s.shift?.[1] ?? 0));
+  const wideAt = monotone(ks, shots.map((s) => s.wide ?? 1));
 
   // timing: holds, and moves that run from one stop to the next through any `through` shots
   const labels: Record<string, number> = {};
@@ -154,7 +157,7 @@ export function buildCameraTrack(shots: readonly Shot[] = SHOTS) {
     return time <= 0 ? 0 : n - 1;
   };
 
-  const out: CameraSample = { pos: new THREE.Vector3(), yaw: 0, pitch: 0, fov: shots[0].fov, shiftX: 0, shiftY: 0 };
+  const out: CameraSample = { pos: new THREE.Vector3(), yaw: 0, pitch: 0, fov: shots[0].fov, shiftX: 0, shiftY: 0, wide: 1 };
   /** The camera at a timeline time. Reuses one object: read it, do not keep it. */
   const sample = (time: number): CameraSample => {
     const k = THREE.MathUtils.clamp(kAt(time), 0, n - 1);
@@ -164,6 +167,7 @@ export function buildCameraTrack(shots: readonly Shot[] = SHOTS) {
     out.fov = Math.exp(fovAt(k));
     out.shiftX = shiftXAt(k);
     out.shiftY = shiftYAt(k);
+    out.wide = wideAt(k);
     return out;
   };
 

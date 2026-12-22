@@ -1,27 +1,63 @@
 "use client";
 import { useEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
-import { OPENINGS } from "@/lib/cinematic/layout";
+import * as THREE from "three";
+import { cameraTrack } from "@/lib/cinematic/camera";
+import { OPENINGS, ZONE } from "@/lib/cinematic/layout";
 import { TIERS, type Tier } from "@/lib/cinematic/quality";
+import { world } from "@/lib/world";
 import { Kit } from "../kit";
+import { activeStreet } from "../lights";
 import type { Library } from "../materials/library";
 import { buildAgency } from "./projects/agency";
 import { buildDairy } from "./projects/dairy";
 import { buildSite } from "./projects/site";
+import { buildStreet } from "./projects/street";
 
-/** The three worlds behind the corridor's display openings. */
+/** The featured buildings are authored 3 m closer than they stand. */
+const SETBACK = 3;
+
+/**
+ * The three streets outside the corridor's windows, each with the building its window is about.
+ * Only the street that can be seen is drawn.
+ */
 export default function ProjectWorlds({ lib, tier, arabic }: { lib: Library; tier: Tier; arabic: boolean }) {
   const details = TIERS[tier].details;
   const built = useMemo(() => {
-    const kit = new Kit("projects");
-    const [dairy, agency, site] = OPENINGS;
-    const updates = [buildDairy(kit, lib, dairy.x, arabic, details), buildAgency(kit, lib, agency.x), buildSite(kit, lib, site.x, arabic, details)];
-    return { kit, updates };
+    const kits: Kit[] = [];
+    const streets = OPENINGS.map((o, i) => {
+      const group = new THREE.Group();
+      // local (x, z) → world (2·cx − x, −z): the street faces the window
+      group.rotation.y = Math.PI;
+      group.position.x = 2 * o.x;
+      const zone = [ZONE.dairy, ZONE.agency, ZONE.site][i];
+      const street = new Kit(`street-${o.id}`);
+      buildStreet(street, lib, o.x, zone, 11 + i * 37, details);
+      const building = new Kit(o.id);
+      const update =
+        i === 0 ? buildDairy(building, lib, o.x, arabic, details) : i === 1 ? buildAgency(building, lib, o.x) : buildSite(building, lib, o.x, arabic, details);
+      building.root.position.z = SETBACK;
+      group.add(street.root, building.root);
+      kits.push(street, building);
+      return { group, update };
+    });
+    return { streets, kits };
   }, [lib, arabic, details]);
-  useEffect(() => () => built.kit.dispose(), [built]);
-  useFrame((state) => {
-    const t = state.clock.elapsedTime;
-    for (const u of built.updates) u(t);
+  useEffect(() => () => built.kits.forEach((k) => k.dispose()), [built]);
+
+  const L = cameraTrack().labels;
+  useFrame(() => {
+    const on = world.time > L.ROOM_REVEAL + 0.6 && world.time < L.CHARACTER_REVEAL ? activeStreet() : -1;
+    built.streets.forEach((s, i) => {
+      s.group.visible = i === on;
+      if (i === on) s.update();
+    });
   });
-  return <primitive object={built.kit.root} />;
+  return (
+    <>
+      {built.streets.map((s, i) => (
+        <primitive key={OPENINGS[i].id} object={s.group} />
+      ))}
+    </>
+  );
 }

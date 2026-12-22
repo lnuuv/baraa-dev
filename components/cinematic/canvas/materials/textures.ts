@@ -1,5 +1,5 @@
 /**
- * Procedural surface textures, generated on the GPU once at load (milliseconds, no downloads).
+ * Procedural surface textures, generated on the GPU once at load (no downloads).
  *
  * Every recipe is tileable and authored in metres, and produces three maps:
  *   albedo (sRGB) · ORM (occlusion, roughness, metalness — three reads R, G, B) · tangent normal.
@@ -60,11 +60,8 @@ void main() {
 const fragmentShader = /* glsl */ `
 precision highp float;
 varying vec2 vUv;
-uniform int uRecipe;
 uniform int uMode;
 uniform vec2 uTile;
-uniform float uTexel;
-uniform float uNormalStrength;
 uniform float uSeed;
 
 float hash( vec2 p ) {
@@ -252,35 +249,61 @@ Surf plaster( vec2 uv ) {
   return s;
 }
 
+// one program per recipe: compiling them all into one shader takes Direct3D the better part of a minute
 Surf surf( vec2 uv ) {
-  if ( uRecipe == 0 ) return concrete( uv, true );
-  if ( uRecipe == 1 ) return concrete( uv, false );
-  if ( uRecipe == 2 ) return screed( uv );
-  if ( uRecipe == 3 ) return limestone( uv, false );
-  if ( uRecipe == 4 ) return wood( uv, false );
-  if ( uRecipe == 5 ) return wood( uv, true );
-  if ( uRecipe == 6 ) return limestone( uv, true );
-  if ( uRecipe == 7 ) return steel( uv );
+#if RECIPE == 0
+  return concrete( uv, true );
+#elif RECIPE == 1
+  return concrete( uv, false );
+#elif RECIPE == 2
+  return screed( uv );
+#elif RECIPE == 3
+  return limestone( uv, false );
+#elif RECIPE == 4
+  return wood( uv, false );
+#elif RECIPE == 5
+  return wood( uv, true );
+#elif RECIPE == 6
+  return limestone( uv, true );
+#elif RECIPE == 7
+  return steel( uv );
+#else
   return plaster( uv );
+#endif
 }
 
 void main() {
-  vec2 uv = vUv;
+  Surf s = surf( vUv );
   if ( uMode == 0 ) {
-    gl_FragColor = vec4( lin( surf( uv ).albedo ), 1.0 );
+    gl_FragColor = vec4( lin( s.albedo ), 1.0 );
   } else if ( uMode == 1 ) {
-    Surf s = surf( uv );
     float cavity = clamp( 1.0 + min( s.height, 0.0 ) * 0.25, 0.55, 1.0 );
     gl_FragColor = vec4( cavity, s.rough, s.metal, 1.0 );
   } else {
-    float e = uTexel;
-    float hl = surf( fract( uv - vec2( e, 0.0 ) ) ).height;
-    float hr = surf( fract( uv + vec2( e, 0.0 ) ) ).height;
-    float hd = surf( fract( uv - vec2( 0.0, e ) ) ).height;
-    float hu = surf( fract( uv + vec2( 0.0, e ) ) ).height;
-    vec3 n = normalize( vec3( ( hl - hr ) * uNormalStrength, ( hd - hu ) * uNormalStrength, 1.0 ) );
-    gl_FragColor = vec4( n * 0.5 + 0.5, 1.0 );
+    // the height, packed into two channels, for the normal pass
+    float h = clamp( ( s.height + 4.0 ) / 8.0, 0.0, 0.9999 ) * 255.0;
+    gl_FragColor = vec4( floor( h ) / 255.0, fract( h ), 0.0, 1.0 );
   }
+}
+`;
+
+const normalShader = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uHeight;
+uniform float uTexel;
+uniform float uNormalStrength;
+float height( vec2 uv ) {
+  vec2 h = texture2D( uHeight, uv ).rg;
+  return ( h.x * 255.0 + h.y ) / 255.0 * 8.0 - 4.0;
+}
+void main() {
+  float hl = height( vUv - vec2( uTexel, 0.0 ) );
+  float hr = height( vUv + vec2( uTexel, 0.0 ) );
+  float hd = height( vUv - vec2( 0.0, uTexel ) );
+  float hu = height( vUv + vec2( 0.0, uTexel ) );
+  vec3 n = normalize( vec3( ( hl - hr ) * uNormalStrength, ( hd - hu ) * uNormalStrength, 1.0 ) );
+  gl_FragColor = vec4( n * 0.5 + 0.5, 1.0 );
 }
 `;
 
@@ -292,61 +315,107 @@ export interface MaterialMaps {
   dispose: () => void;
 }
 
-/** Renders a recipe into three render targets. Call once per recipe, after the renderer exists. */
-export function bakeMaps(gl: THREE.WebGLRenderer, recipe: RecipeId, size = 1024, seed = 0): MaterialMaps {
-  const material = new THREE.ShaderMaterial({
+/**
+ * Bakes recipes into textures. The programs can be compiled ahead of time without blocking the page
+ * (`prepare`); baking itself is then a few full-screen draws.
+ */
+export class Baker {
+  private scene = new THREE.Scene();
+  private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private quad = new THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>(new THREE.PlaneGeometry(2, 2));
+  private recipes = new Map<RecipeId, THREE.ShaderMaterial>();
+  private normal = new THREE.ShaderMaterial({
     vertexShader,
-    fragmentShader,
-    uniforms: {
-      uRecipe: { value: RECIPE_INDEX[recipe] },
-      uMode: { value: 0 },
-      uTile: { value: new THREE.Vector2(...TILE[recipe]) },
-      uTexel: { value: 1 / size },
-      uNormalStrength: { value: NORMAL_STRENGTH[recipe] },
-      uSeed: { value: seed * 0.137 + RECIPE_INDEX[recipe] * 0.071 },
-    },
+    fragmentShader: normalShader,
+    uniforms: { uHeight: { value: null }, uTexel: { value: 1 }, uNormalStrength: { value: 1 } },
     depthTest: false,
     depthWrite: false,
   });
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
-  quad.frustumCulled = false;
-  const scene = new THREE.Scene();
-  scene.add(quad);
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const aniso = Math.min(8, gl.capabilities.getMaxAnisotropy());
 
-  const make = (srgb: boolean) => {
-    const rt = new THREE.WebGLRenderTarget(size, size, {
-      generateMipmaps: true,
-      minFilter: THREE.LinearMipmapLinearFilter,
-      magFilter: THREE.LinearFilter,
+  constructor(private gl: THREE.WebGLRenderer) {
+    this.quad.frustumCulled = false;
+    this.scene.add(this.quad);
+  }
+
+  private material(recipe: RecipeId) {
+    let m = this.recipes.get(recipe);
+    if (!m) {
+      m = new THREE.ShaderMaterial({
+        vertexShader,
+        fragmentShader,
+        defines: { RECIPE: RECIPE_INDEX[recipe] },
+        uniforms: { uMode: { value: 0 }, uTile: { value: new THREE.Vector2(...TILE[recipe]) }, uSeed: { value: 0.137 + RECIPE_INDEX[recipe] * 0.071 } },
+        depthTest: false,
+        depthWrite: false,
+      });
+      this.recipes.set(recipe, m);
+    }
+    return m;
+  }
+
+  /** Compiles the programs of these recipes in the background. */
+  async prepare(recipes: readonly RecipeId[]) {
+    const scene = new THREE.Scene();
+    for (const m of [this.normal, ...recipes.map((r) => this.material(r))]) scene.add(new THREE.Mesh(this.quad.geometry, m));
+    await this.gl.compileAsync(scene, this.camera);
+  }
+
+  bake(recipe: RecipeId, size: number): MaterialMaps {
+    const { gl, scene, camera, quad, normal } = this;
+    const aniso = Math.min(8, gl.capabilities.getMaxAnisotropy());
+    const make = (srgb: boolean) => {
+      const rt = new THREE.WebGLRenderTarget(size, size, {
+        generateMipmaps: true,
+        minFilter: THREE.LinearMipmapLinearFilter,
+        magFilter: THREE.LinearFilter,
+        wrapS: THREE.RepeatWrapping,
+        wrapT: THREE.RepeatWrapping,
+        depthBuffer: false,
+        colorSpace: srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace,
+      });
+      rt.texture.anisotropy = aniso;
+      return rt;
+    };
+    const targets = [make(true), make(false), make(false)];
+    const height = new THREE.WebGLRenderTarget(size, size, {
+      minFilter: THREE.NearestFilter,
+      magFilter: THREE.NearestFilter,
       wrapS: THREE.RepeatWrapping,
       wrapT: THREE.RepeatWrapping,
       depthBuffer: false,
-      colorSpace: srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace,
     });
-    rt.texture.anisotropy = aniso;
-    return rt;
-  };
-  const targets = [make(true), make(false), make(false)];
-  const prevTarget = gl.getRenderTarget();
-  const prevTone = gl.toneMapping;
-  gl.toneMapping = THREE.NoToneMapping;
-  targets.forEach((rt, mode) => {
-    material.uniforms.uMode.value = mode;
-    gl.setRenderTarget(rt);
+    const prevTarget = gl.getRenderTarget();
+    const prevTone = gl.toneMapping;
+    gl.toneMapping = THREE.NoToneMapping;
+    quad.material = this.material(recipe);
+    [targets[0], targets[1], height].forEach((rt, mode) => {
+      quad.material.uniforms.uMode.value = mode;
+      gl.setRenderTarget(rt);
+      gl.render(scene, camera);
+    });
+    normal.uniforms.uHeight.value = height.texture;
+    normal.uniforms.uTexel.value = 1 / size;
+    normal.uniforms.uNormalStrength.value = NORMAL_STRENGTH[recipe];
+    quad.material = normal;
+    gl.setRenderTarget(targets[2]);
     gl.render(scene, camera);
-  });
-  gl.setRenderTarget(prevTarget);
-  gl.toneMapping = prevTone;
-  quad.geometry.dispose();
-  material.dispose();
+    gl.setRenderTarget(prevTarget);
+    gl.toneMapping = prevTone;
+    height.dispose();
 
-  return {
-    map: targets[0].texture,
-    orm: targets[1].texture,
-    normal: targets[2].texture,
-    tile: TILE[recipe],
-    dispose: () => targets.forEach((t) => t.dispose()),
-  };
+    return {
+      map: targets[0].texture,
+      orm: targets[1].texture,
+      normal: targets[2].texture,
+      tile: TILE[recipe],
+      dispose: () => targets.forEach((t) => t.dispose()),
+    };
+  }
+
+  dispose() {
+    this.quad.geometry.dispose();
+    this.normal.dispose();
+    this.recipes.forEach((m) => m.dispose());
+    this.recipes.clear();
+  }
 }

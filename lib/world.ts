@@ -11,29 +11,53 @@ export const world = {
   time: 0,
   /** 0 → 1 across the whole film. */
   progress: 0,
-  /** Index of the film beat that owns the screen (for the progress readout). */
-  beat: 0,
 
-  /** Tone-mapping exposure. Rises as the corridor opens into the bright hall. */
+  /** Tone-mapping exposure. */
   exposure: 1,
   /** 0 → 1: the corridor's ceiling lights switch on one after another. */
   lights: 0,
-  /** 0 → 1: the halo-lit name sign behind the developer. */
+  /** Light level of each street outside a window (0 dark … 1 fully lit). */
+  p1: 0.4,
+  p2: 0.4,
+  p3: 0.4,
+  /** 0 → 1: how strongly each window calls (its slow pulse of coloured light). */
+  cue1: 0,
+  cue2: 0,
+  cue3: 0,
+  /** 0 → 1: the glow behind the glass wall. It is what makes the developer a silhouette. */
+  back: 0,
+  /** 0 → 1: the light on the developer. 0 = only a shadow. */
+  reveal: 0,
+  /** 0 → 1: his name lights up in the glass behind him. */
   name: 0,
-  /** 0 → 1: weight of the pointer torch on the developer. */
+  /** 0 → 1: weight of the pointer light on the developer. */
   spot: 0,
-  /** 0 → 1: the corridor lights nearest the developer dim, so the torch has the stage. */
-  focus: 0,
-  /** 0 → 1: the end wall slides open. */
-  doors: 0,
-  /** 0 → 1: the bright hall beyond the corridor. */
+  /** 0 → 1: he turns to glass, splits along the fractures and drifts apart. */
+  shatter: 0,
+  /** 0 → 1: the glass wall cracks, opens and clears the way. */
+  glass: 0,
+  /** 0 → 1: the final room's light. */
   hall: 0,
-  /** Light level of each project world (0 dark … 1 fully lit). */
-  p1: 0.55,
-  p2: 0.55,
-  p3: 0.55,
+  /** 0 → 1: the camera stands at the wall, perfectly still (the writing is read here). */
+  reading: 0,
+  /** 0 → 1 along the writing on the wall. */
+  read: 0,
+  /** 0 → 1: the 3D section of the writing is on screen (it lights the model on the plinth). */
+  model: 0,
+  /** 0 → 1: the light finds the exit door; then it swings open. */
+  exitLight: 0,
+  exitDoor: 0,
+  /** 0 → 1: the lamps in the garden lane, and the studio's back door. */
+  lane: 0,
+  backDoor: 0,
+
   /** Pointer in normalised device coordinates over the film stage. */
   pointer: { x: 0, y: 0, active: false, touch: false, last: 0 },
+
+  /** Ambient motion (breathing, traffic, pulses, drifting dust) is paused by the visitor. */
+  paused: false,
+  /** Seconds of ambient motion so far. Stands still while `paused`. */
+  clock: 0,
 
   /** Rendering tier picked at start (may be lowered at runtime). */
   tier: "balanced" as Tier,
@@ -43,11 +67,13 @@ export const world = {
   ready: false,
   /** Set once the opening title has opened. */
   revealed: false,
-  /** Ask the canvas for a new frame (used when the render loop is on demand). */
-  invalidate: () => {},
 };
+
+export type World = typeof world;
 
 export const REVEAL_EVENT = "film:reveal";
 export const READY_EVENT = "film:ready";
 export const STAGE_EVENT = "film:stage";
 export const FAIL_EVENT = "film:fail";
+/** The visitor paused or resumed ambient motion. */
+export const MOTION_EVENT = "film:motion";

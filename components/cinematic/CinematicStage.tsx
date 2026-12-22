@@ -1,6 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import { Component, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { canDraw, failFilm } from "@/lib/cinematic/fail";
 import { FAIL_EVENT } from "@/lib/world";
 
 /** If the 3D stage throws (no context, a driver error), the page falls back to its stills. */
@@ -10,9 +11,7 @@ class StageBoundary extends Component<{ children: ReactNode }, { failed: boolean
     return { failed: true };
   }
   componentDidCatch(error: unknown) {
-    console.warn("cinematic: the 3D stage failed; showing the still version", error);
-    document.documentElement.classList.remove("cine");
-    window.dispatchEvent(new Event(FAIL_EVENT));
+    failFilm(error);
   }
   render() {
     return this.state.failed ? null : this.props.children;
@@ -20,7 +19,16 @@ class StageBoundary extends Component<{ children: ReactNode }, { failed: boolean
 }
 
 // The 3D world is the heaviest part of the page: never on the server, loaded after hydration.
-const CinematicCanvas = dynamic(() => import("./canvas/CinematicCanvas"), { ssr: false });
+// Where WebGL 2 turns out not to work it is not even downloaded.
+const CinematicCanvas = dynamic<{ arabic: boolean; active: boolean }>(
+  async () => (canDraw() ? import("./canvas/CinematicCanvas") : { default: NoStage }),
+  { ssr: false }
+);
+
+function NoStage() {
+  useEffect(() => failFilm("WebGL 2 is not available.", true), []);
+  return null;
+}
 
 // `cine` is set on <html> before first paint (components/RootDocument.tsx) when the browser has
 // WebGL 2 and motion is allowed; it is removed again if the GPU fails later.

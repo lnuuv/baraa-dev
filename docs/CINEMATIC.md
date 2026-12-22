@@ -1,146 +1,136 @@
-# The cinematic journey — audit, architecture and scene documentation
+# The cinematic journey: how it is built
 
-One continuous, scroll-controlled film through a night-time world inspired by Amman:
-city → window reveal → studio → concrete corridor → the developer → three project windows →
-"Build your business" → the corridor opens into a brighter hall → the practical sections.
+One scroll-driven walk that ends where it began: Amman at night → the studio → a long corridor with
+three project windows → the developer, who turns to glass → one last room where everything else is
+written on the wall → a door, a garden lane, and the first frame again.
 
----
+The night view of Amman that opens the site is the fixed point of the design. Leave it as it is.
 
-## 1. Audit of the project as found (Phase A)
+## 1. Principles
 
-| Area | Found |
+- **One world, one camera, one timeline.** A single R3F canvas sits in a CSS-sticky stage. One GSAP
+  timeline, scrubbed by one ScrollTrigger, writes a few numbers into `lib/world.ts`; the render loop reads
+  them. The camera is a pure function of `world.time`, so scrolling back plays everything in reverse
+  and a jump to any position is always valid.
+- **One scroll driver.** Lenis smooths native scrolling. Nothing else moves the page.
+- **All text is HTML**, rendered on the server and typed in both languages. In the last room it is
+  projected onto the 3D wall with a CSS matrix; while the camera rests, that matrix is the identity
+  and the text is as sharp as on any page.
+- **Two versions from one markup.** `cine` on `<html>` is the film. Without it (reduced motion, no
+  WebGL 2, a lost graphics context, the "simple view" button, no JavaScript) the same markup is an
+  ordinary page of stills. Nothing is only available in 3D.
+
+## 2. The world, in metres
+
+Y is up, the studio floor is y = 0, the city lies toward −z. Numbers live in `lib/cinematic/layout.ts`.
+
+| Place | Extent |
 | --- | --- |
-| Framework | Next.js 16 (App Router), React 19, TypeScript 6 (strict), Tailwind CSS 4 (only `@theme` tokens; styling is hand-written CSS in `app/globals.css`) |
-| 3D / motion | three 0.187, @react-three/fiber 9, drei 10, GSAP 3.15 (ScrollTrigger, SplitText, CustomEase, ScrambleText), @gsap/react, Lenis 1.3 |
-| Routes | `/` (English, `app/(en)`), `/ar` (Arabic, RTL, `app/ar`), `opengraph-image`, `robots`, `sitemap` |
-| Content | All copy in `content/copy.ts` (EN + AR, typed so a missing key fails the build); projects in `content/projects.ts`; contact details in `config/site.ts` |
-| Projects | Al-Ban Marj Al-Hamam — `https://marj-alhamam.vercel.app/` (sends `X-Frame-Options: DENY`); AM Agency — `https://agency-web-ljsh.onrender.com` (embeddable). Artwork in `public/projects/*.jpg` (promotional art, not screenshots) |
-| Previous concept | "Lights On": a 15k-particle light world (`components/three/ParticleWorld.tsx`, `lib/three/formations.ts`) re-forming per section, a hillside hero with projected landmark signs, HUD, preloader, custom cursor ring |
-| Working features kept | EN/AR + RTL, header + mobile menu, contact form (FormSubmit) with validation, success / failure / copy fallback, WhatsApp float + links, socials, Amman clock, project "Expand" live viewer dialog, services floors, process track, about marquee, footer, SEO/OG/sitemap/robots, security headers, reduced-motion handling, no-WebGL fallback, `?quality=high` |
-| Deployment | Vercel (`site.url = https://dev-baraa.vercel.app`, `.vercel` ignored). No env files in the repo |
-| Checks | `npm run build`, `npm run lint` (ESLint 9 + next core-web-vitals). No unit or browser test suite exists |
-| Limitations | No Blender / GLB assets, no photographs of a person, no audio. WebGL2 is required by three r163+ |
+| Studio | x −4.5…4.5, z −4…3.5, window onto the city in the −z wall, back door in the +z wall |
+| Corridor | x 4.5…96, 6 m wide, 4.5 m high |
+| Project windows | in the left wall at x = 26, 50 and 74, 6 m wide |
+| Streets | one outside each window, 26 m to each side; only the one in view is drawn |
+| Developer | x = 91.5, 1.8 m tall, facing the visitor |
+| Glass wall | x = 96, the end of the corridor |
+| Last room | x 96.4…118, z −8…8, 9 m high; the text is on its far wall, the exit in its right wall |
+| Garden lane | behind the corridor, from the exit back to the studio door |
 
-## 2. Decisions
+## 3. The camera
 
-1. **Keep the app, replace the particle world.** Routes, copy system, languages, sections, form and
-   viewer stay. The particle world, the hillside hero and its signs are retired: the brief's world
-   (city, room, corridor, figure, project worlds) replaces their job. `HillsideFlat` (the SVG hillside)
-   is reused as the designed no-WebGL / reduced-motion illustration.
-2. **One world, one camera, one timeline.** A single R3F `<Canvas>` inside a CSS-`sticky` stage
-   (the viewport stays fixed; the virtual camera moves). A master GSAP timeline, scrubbed by
-   ScrollTrigger across a tall container, drives camera, lights and DOM overlays together, so
-   scrolling up reverses everything.
-3. **Sticky, not a ScrollTrigger pin**, for the film: no pin-spacer, so the document length is fixed
-   and in-film anchors (`#work`, `#am-agency`, …) resolve to exact scroll positions computed from the
-   timeline labels.
-4. **Camera = keyframes + splines.** Position on a centripetal Catmull-Rom curve; yaw, pitch and lens on
-   monotone cubic curves (no overshoot, no roll — the camera up vector is always +Y). Composition is
-   shifted with a lens shift (`setViewOffset`), not by rotating the camera, exactly like an
-   architectural shift lens.
-5. **Real-time arch-viz lighting without a light per fragment budget explosion.** Interior materials are
-   `MeshStandardMaterial`/`MeshPhysicalMaterial` patched with a world-space "architectural light"
-   array (32 spot/point lights, range-culled per fragment, zone-masked so light never leaks through
-   walls) evaluated with three's own physical BRDF, plus analytic corner ambient occlusion from the
-   room volumes. One native spot light casts the only real-time shadow (the figure).
-6. **Procedural, replaceable assets.** No Blender assets exist, so materials are generated on the GPU
-   at load (tileable concrete, polished screed, limestone, plywood, paving, steel), and geometry is
-   procedural. Every scene module is one file and can be swapped for a GLB later (see §6).
-7. **Text stays in the DOM** (readable, translatable, accessible). Only the name is rendered in the
-   world, as halo-lit channel letters on the end wall, because the figure must stand in front of it.
-8. **Three experiences, one markup**: `cine` (WebGL2 + motion) — the film; `flow` (no WebGL2, reduced
-   motion, or failure) — the same content as an editorial page with a designed illustration and the
-   project artwork. A boot script picks the mode before first paint.
+`lib/cinematic/shots.ts` lists the keyframes. Position follows a Catmull-Rom curve; direction and lens
+follow monotone cubics, so nothing overshoots. Text gets its space from a lens shift, not by turning the
+camera away.
 
-## 3. Coordinate system
-
-Metres, Y up, right-handed. The studio floor is `y = 0`; the city valley lies ~75 m below, toward −Z.
-Yaw is measured from −Z, positive to the left (yaw 0 looks at the city, −90° looks down the corridor).
-
-| Element | Extent |
+| Labels | What happens |
 | --- | --- |
-| Studio (viewing room) | x −4.5…4.5, y 0…3.6, z −4…3.5. City window in wall z = −4: x −3.3…3.3, y 0.4…3.15, glass z = −4.2 |
-| Corridor | x 4.5…60, y 0…4.5, z −3…3. Left wall (z = −3): glass bays to the city between piers every 6 m. Right wall (z = 3): display openings |
-| Display openings (right wall) | centres x = 18, 32, 46; 5.4 m wide, 3.7 m high |
-| Project courtyards | behind z = 3.4 … 27, x = centre ± 6.8, open to the sky |
-| End wall | x = 60, two sliding panels carrying ALBARAA / AMMAR |
-| The developer | standing at x = 56.5, z = 0, facing −X |
-| Bright hall (atrium) | x 60.3…86, z −10…10, y 0…12 |
-| City | terrain z < −30, buildings to z ≈ −1800, far lights to −4000; landmarks: A (Marj Al-Hamam) ≈ (−150, −330), B (AM Agency) ≈ (175, −420), C (New business) ≈ (30, −230), Sixth Circle towers ≈ (420, −1350) |
+| `CITY` `WINDOW_REVEAL` `ROOM_REVEAL` | Amman, then the studio around the visitor |
+| `CORRIDOR_TURN` `CORRIDOR_ENTER` | the corridor, its lamps coming on one after the other |
+| `CHARACTER_GLIMPSE` | a long lens finds a figure at the far end; only a shadow |
+| `MARJ_*` `AGENCY_*` `YOURS_*` | five shots per window: turn, focus, detail, return, resume |
+| `CHARACTER_REVEAL` `_PORTRAIT` `_SHATTER` | the light reaches him; he turns to glass and drifts apart |
+| `GLASS_BREAK` `ROOM_ENTER` | the glass wall fractures and opens |
+| `ROOM_READ` | the camera rests while the wall text travels up |
+| `DOOR_TURN` `DOOR_PASS` | the door on the right |
+| `LANE_*` `STUDIO_*` `HOME` | the walk back; `HOME` is the same frame as `CITY` |
 
-## 4. Camera and scroll timeline
+The length of `ROOM_READ` is not a number in that file. It follows the measured height of the wall text
+(`lib/cinematic/wall.ts`), so longer copy or a narrower screen makes the hold longer, never faster.
 
-Labels in order (each is a camera keyframe; "hold" = the camera rests while text is read):
+## 4. The code
 
-| Label | Camera | Purpose |
-| --- | --- | --- |
-| CITY | at the glass, looking over Amman (hold) | first discovery; three buildings marked |
-| WINDOW_REVEAL | dollies back 2.3 m | frame, mullions, glass reflections appear |
-| ROOM_REVEAL | back to the studio's rear | the room around the visitor; manifesto line |
-| CORRIDOR_TURN | turns 90° right toward the opening | the corridor; its lights switch on one by one |
-| CORRIDOR_ENTER | steps into the corridor | long perspective, vanishing point, the figure |
-| CHARACTER_REVEAL | long lens (≈7°) on the figure | the name sign lights up behind him |
-| CHARACTER_SPOTLIGHT | hold | pointer / touch torch reveal |
-| AL_BAN_APPROACH | lens opens, turns to window 1 (hold) | project text |
-| AL_BAN_EXPLORATION | enters the courtyard, short lateral arc | the dairy pavilion |
-| AL_BAN_RETURN | back to the corridor axis | |
-| AGENCY_APPROACH / _EXPLORATION / _RETURN | same pattern, window 2 | the agency studio |
-| NEW_BUSINESS_REVEAL | turns to window 3, stays in the corridor (hold) | construction site, "Build your business" |
-| CORRIDOR_EXIT | passes the figure, doors slide open | light floods in |
-| CINEMATIC_END | inside the bright hall, exposure up, fade | hand-off to Services |
+| File | Job |
+| --- | --- |
+| `lib/cinematic/film.ts` | the master timeline, and where every `#link` lands |
+| `lib/cinematic/quality.ts` | the three device tiers |
+| `lib/cinematic/fail.ts` | the way out to the still version |
+| `components/cinematic/CinematicFilm.tsx`, `WallText.tsx` | the HTML of the journey and of the last room |
+| `components/cinematic/canvas/World.tsx` | builds the world in four stages |
+| `components/cinematic/canvas/warm.ts` | draws every new mesh once, unseen, before it is needed |
+| `components/cinematic/canvas/lights.ts`, `materials/arch.ts` | the lights and the shading |
+| `components/cinematic/canvas/scenes/` | studio, corridor, developer, glass wall, room, lane, and the three streets |
+| `components/experience/SceneManager.tsx` | scrolling, links, keyboard focus, closing the loop |
+| `components/experience/ViewControls.tsx` | pause motion, simple view |
 
-Durations live next to the keyframes in `lib/cinematic/shots.ts` and are in timeline units; the
-container height is `units × vh-per-unit` (shorter on phones). They were tuned by stepping through
-every label in the browser (see §8).
+**Lighting.** Interiors use three's standard materials with an extra light list (40 slots, each tied to a
+zone so light cannot leak through walls) and analytic corner shading. Do not branch on the loop index
+inside that light loop: Direct3D unrolls it and compile time explodes.
 
-## 5. Phases
+**Loading.** Each stage is built hidden, compiled in the background, drawn once into a hidden pixel, then
+shown. Without that last step the first look down the corridor and at the first street each froze the
+picture for about 0.6 s on an Intel HD 620.
 
-A audit → B this document → C world shell (materials, lights, sky, city, room, corridor) → D camera
-rig + master timeline + overlays + anchors → E figure + name wall + torch → F project worlds +
-construction + hall → G sections restyle → H responsive, flow mode, accessibility → I build, lint,
-browser pass at every label and breakpoint, performance tiers.
+## 5. The figure
 
-## 6. Assets
+Albaraa is an original model, sculpted in code from a reference photo: `scripts/figure/head.mjs` and
+`body.mjs` describe the shapes as distance fields, `sdf.mjs` turns them into a mesh, `fracture.mjs` cuts
+that mesh into pieces of glass, and `scripts/bake-figure.mjs` writes the result with a five-bone skeleton
+and an eight-second idle clip.
 
-| Asset | Status | Replace with |
-| --- | --- | --- |
-| Amman city (terrain, ~8k instanced buildings, roof tanks, roads, street lights, traffic, far lights) | procedural | optional GLB skyline for the near field |
-| Landmarks A / B / C, Sixth Circle twin towers, tower crane | procedural, simplified | Blender models |
-| Studio, window, corridor, doors, display openings, hall | procedural, real dimensions | baked-lightmap GLB |
-| Materials (concrete, screed, limestone, plywood, paving, steel, fabric) | generated on the GPU at load | photo-scanned KTX2 textures |
-| The developer (hooded figure) | procedural sculpt (signed-distance body polygonised with marching cubes) | a Blender / scanned faceless figure GLB |
-| Dairy pavilion, agency studio, construction site | procedural, distinct identities | Blender scenes |
-| Project artwork inside the worlds | real files from `public/projects` | real screenshots via `npm run capture` |
-| Audio | not implemented (optional in the brief, never autoplays) | — |
+```bash
+npm run bake:figure   # about half a minute; writes both files
+```
 
-## 7. Risks and constraints
+| File | Triangles | Pieces | Size |
+| --- | --- | --- | --- |
+| `public/models/albaraa.glb` | 143,721 | 171 | 893 KB |
+| `public/models/albaraa-lite.glb` (low tier) | 54,933 | 92 | 373 KB |
 
-- GPU cost: one pass for the world, plus bloom on the high tier only. Lights are range-culled; city
-  windows are procedural in the fragment shader (no textures) and filtered at distance.
-- Phones: a light tier (fewer buildings, no bloom, no shadows, DPR 1, shorter scroll) and a runtime
-  performance monitor that steps quality down.
-- Shader compile hitches: programs are shared (`customProgramCacheKey`) and compiled behind the
-  opening title.
-- Procedural assets cannot equal offline Blender renders; §6 lists what to replace first.
-- Sticky + smooth scroll on iOS: native scrolling is kept (Lenis smooths, never hijacks),
-  `ignoreMobileResize` avoids address-bar refreshes.
+**It was not made in Blender.** Blender was not available when this was built. It is a stylised likeness
+and not a scan, and a sculpt by a character artist would capture more of the face. The site is ready for one.
 
-## 8. Verification
+To replace it, export a GLB under the same two names:
 
-Done in this pass:
+- one skinned mesh, in metres, feet on the floor, facing +z, about 1.8 m tall;
+- a bone called `head` (it turns toward the visitor);
+- one looping animation clip;
+- meshopt compression is supported, Draco is not.
 
-- `npx tsc --noEmit`, `npm run lint` and `npm run build` pass.
-- Browser (Chromium, in-app pane): stepped to every label with `?debug` at 1440×900, tablet 768×1024
-  and phone 375×812, English and Arabic (`/ar`). Checked: pins follow the buildings, window → room
-  reveal, corridor, developer in front of the name, pointer torch (mouse), both project worlds with
-  their panels, construction site (camera stays outside), doors opening into the hall, hand-off to
-  Services.
-- Header "Work" lands on the first project's hold; "Skip the film" lands on Services with focus moved;
-  focusing a link inside a hidden project panel brings the film to that project; jumping back to the
-  start re-plays the film in reverse. No console errors.
-- The failure path (WebGL lost → `film:fail`) turns the film into the stills page with no canvas and
-  no horizontal overflow.
+Textures from the file are used as they are. A model without pre-cut pieces is split when it loads, so the
+glass effect still works. `public/figure/albaraa.webp`, the portrait in the still version, is a frame of
+the film: take a new one after changing the model.
 
-Not yet checked: 1920×1080 and 360×740, a real phone (iOS Safari address bar, real touch), the OS
-reduced-motion switch itself (the stills layout it produces was checked through the failure path),
-frame rate on low-end hardware, and a screen reader pass.
+## 6. What is procedural
+
+The city, buildings, streets, furniture and materials are all generated in code or on the graphics card.
+There are no downloaded models. The project artwork on the shop poster and the agency screens is the real
+artwork in `public/projects`. Each scene is one module and can be exchanged for a GLB on its own.
+
+## 7. Checking changes
+
+`?debug` exposes `window.__film` (`labels`, `go(label, offset)`, `read(…)`, `world`), and
+`?quality=high|balanced|low` pins a tier.
+
+Last full pass, on the production build in Microsoft Edge, headless, on a laptop with Intel HD 620 graphics:
+
+- type check, ESLint and `next build` pass;
+- forward, backward and fast scrolling, every menu link, the exit door and the return to the first frame,
+  in English and Arabic: no stalls, no wrong positions, no console errors;
+- 1440×900, 1366×768, 1280×720, 820×1180, 390×844 and 375×812;
+- keyboard: everything that takes focus is brought on screen;
+- reduced motion, simple view, and WebGL switched off;
+- the contact form refuses an empty message; no real message was sent;
+- frame rate on the low tier: about 40 fps at 1366×768 and 60 fps at 390×844.
+
+Not checked: a real phone, Safari, Firefox, a screen reader, and the high tier's speed on a strong
+graphics card (here it was only checked for how it looks). On the test laptop with an empty shader cache
+the opening title stays up for 9 to 16 seconds before the city appears.

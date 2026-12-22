@@ -1,93 +1,149 @@
 /**
- * Every architectural light in the world, by slot. Static positions; levels follow the film
- * (corridor lights switching on one by one, project worlds brightening as the camera arrives,
- * the hall flooding light through the opening doors). Colours are linear RGB.
+ * Every architectural light in the world, by slot. Levels follow the film: corridor lights switching
+ * on one by one, each window calling with a slow pulse of its own colour, streets brightening as the
+ * camera turns to them, the room's wash rising up the wall. Colours are linear RGB.
+ *
+ * Only one street is ever in view, so the three streets and the garden lane share six slots.
  *
  * Colour temperatures: 2700 K tungsten (1.0, 0.66, 0.4), 3000 K (1.0, 0.74, 0.5), 4000 K (1.0, 0.86, 0.72).
  */
-import { CORRIDOR, FIGURE, OPENINGS, ZONE } from "@/lib/cinematic/layout";
+import { cameraTrack } from "@/lib/cinematic/camera";
+import { CORRIDOR, EXIT_DOOR, FIGURE, GLASS, HALL, OPENINGS, ZONE } from "@/lib/cinematic/layout";
 import { world } from "@/lib/world";
-import { MAX_LIGHTS, setLight, setLightLevel, type ArchLight } from "./materials/arch";
+import { MAX_LIGHTS, setLight, setLightLevel, THROUGH_WINDOW, type ArchLight } from "./materials/arch";
 
-const W2700: [number, number, number] = [1, 0.62, 0.36];
-const W3000: [number, number, number] = [1, 0.72, 0.48];
-const W4000: [number, number, number] = [1, 0.86, 0.72];
+type RGB = [number, number, number];
+const W2700: RGB = [1, 0.62, 0.36];
+const W3000: RGB = [1, 0.72, 0.48];
+const W4000: RGB = [1, 0.86, 0.72];
+
+/** Each window's colour: gold for the dairy, violet-magenta for the agency, red for the site. */
+export const CUE: readonly RGB[] = [
+  [1, 0.66, 0.2],
+  [0.68, 0.2, 1],
+  [1, 0.13, 0.07],
+];
 
 export const SLOT = {
   torch: 0,
   rim: 1,
   fill: 2,
-  corridor: 3, // 3 … 13
-  room: 14, // 14, 15
-  dairy: 16, // 16 … 21
-  agency: 22, // 22 … 27
-  site: 28, // 28 … 31
-  hall: 32, // 32 … 35
-  spill: 36,
-  windows: 37, // 37 … 39: each display opening spills its world's light onto the corridor floor
+  corridor: 3, // 3 … 20
+  room: 21, // 21, 22
+  street: 23, // 23 … 28
+  windows: 29, // 29 … 31: light falling in through each window onto the corridor floor
+  hall: 32, // 32 … 36
+  back: 37, // the glow behind the glass wall
+  exit: 38,
 } as const;
 
-export const CORRIDOR_LIGHT_X = Array.from({ length: 11 }, (_, i) => CORRIDOR.x0 + 2.5 + i * 5);
+export const CORRIDOR_LIGHT_X = Array.from({ length: 18 }, (_, i) => CORRIDOR.x0 + 2.6 + i * 5.1);
 
-const [dairyX, agencyX, siteX] = OPENINGS.map((o) => o.x);
+/** Moves a light authored in a street's local coordinates (facing the corridor) into the world. */
+const place = (cx: number, l: ArchLight): ArchLight => ({
+  ...l,
+  pos: [cx - l.pos[0], l.pos[1], -l.pos[2]],
+  dir: l.dir ? [-l.dir[0], l.dir[1], -l.dir[2]] : undefined,
+});
+
+const [marj, agency, yours] = OPENINGS;
+const D = ZONE.dairy;
+const A = ZONE.agency;
+const S = ZONE.site;
+
+/** Lights of each street (x is relative to the window's centre), then of the garden lane. */
+const STREETS: ArchLight[][] = [
+  // Al-Ban Marj Al-Hamam: a shop full of warm light on a dark street
+  [
+    { pos: [-2.4, 3.3, 22], color: W3000, intensity: 44, range: 10, zone: D },
+    { pos: [2.4, 3.3, 22], color: W3000, intensity: 44, range: 10, zone: D },
+    { pos: [0, 3.25, 17.6], dir: [0, -1, -0.2], color: [1, 0.74, 0.42], intensity: 42, range: 9, outer: 66, inner: 26, zone: D },
+    { pos: [-3.9, 0.2, 17.4], dir: [0, 1, 0.12], color: W2700, intensity: 30, range: 10, outer: 40, inner: 12, zone: D },
+    { pos: [3.9, 0.2, 17.4], dir: [0, 1, 0.12], color: W2700, intensity: 30, range: 10, outer: 40, inner: 12, zone: D },
+    { pos: [-8.6, 5.4, 10.4], dir: [0.1, -1, 0.15], color: W2700, intensity: 60, range: 13, outer: 66, inner: 24, zone: D },
+  ],
+  // AM Agency: violet and magenta against black cladding
+  [
+    { pos: [0, 3.05, 17.4], dir: [0, -1, 0.1], color: [0.62, 0.36, 1], intensity: 58, range: 9, outer: 66, inner: 24, zone: A },
+    { pos: [-5, 5.2, 9.6], dir: [0.4, -0.12, 1], color: [0.56, 0.44, 1], intensity: 150, range: 17, outer: 40, inner: 12, zone: A },
+    { pos: [5.0, 0.15, 15.0], dir: [-0.25, 1, 0.25], color: [1, 0.22, 0.72], intensity: 60, range: 11, outer: 42, inner: 12, zone: A },
+    { pos: [0, 2.95, 22], dir: [0, -1, 0.05], color: [0.86, 0.78, 1], intensity: 46, range: 9, outer: 72, inner: 30, zone: A },
+    { pos: [4.4, 5.0, 9.8], dir: [-0.25, 0.1, 1], color: [1, 0.3, 0.8], intensity: 80, range: 16, outer: 34, inner: 10, zone: A },
+    { pos: [-9.4, 5.4, 10.4], dir: [0.1, -1, 0.15], color: [1, 0.8, 0.62], intensity: 34, range: 13, outer: 66, inner: 24, zone: A },
+  ],
+  // the construction site: hard, warm work lights and a red wash on the scaffolding
+  [
+    { pos: [-4.4, 2.6, 12.2], dir: [0.5, 0.05, 1], color: [1, 0.72, 0.44], intensity: 120, range: 18, outer: 44, inner: 14, zone: S },
+    { pos: [4.6, 3.2, 12.4], dir: [-0.55, 0.05, 1], color: [1, 0.68, 0.4], intensity: 110, range: 18, outer: 42, inner: 12, zone: S },
+    { pos: [0, 5.6, 16.5], color: [1, 0.62, 0.34], intensity: 34, range: 9, zone: S },
+    { pos: [0, 2.7, 17.5], color: [1, 0.6, 0.32], intensity: 26, range: 9, zone: S },
+    { pos: [-1, 0.3, 10.6], dir: [0.05, 0.75, 1], color: [1, 0.14, 0.08], intensity: 90, range: 14, outer: 50, inner: 14, zone: S },
+    { pos: [8.8, 5.4, 10.4], dir: [-0.1, -1, 0.15], color: W2700, intensity: 46, range: 13, outer: 66, inner: 24, zone: S },
+  ],
+];
+const STREET_X = [marj.x, agency.x, yours.x];
+const LANE_LIGHTS: ArchLight[] = [104, 84, 62, 40, 18, 0.4].map((x) => ({
+  pos: [x, 3.5, x < 1 ? 5.4 : 5.2],
+  dir: [0, -1, 0.35],
+  color: W2700,
+  intensity: 34,
+  range: 14,
+  outer: 74,
+  inner: 26,
+  zone: ZONE.lane,
+}));
+const SHARED: ArchLight[][] = [...STREETS.map((s, i) => s.map((l) => place(STREET_X[i], l))), LANE_LIGHTS];
+
+/** Which of the shared sets is lit: 0–2 the streets, 3 the lane. Changes only while neither is in view. */
+let bounds: number[] | null = null;
+export function activeStreet(time = world.time) {
+  if (!bounds) {
+    const L = cameraTrack().labels;
+    bounds = [L.MARJ_RESUME + 0.25, L.AGENCY_RESUME + 0.25, L.ROOM_READ];
+  }
+  return time < bounds[0] ? 0 : time < bounds[1] ? 1 : time < bounds[2] ? 2 : 3;
+}
+
 const C = ZONE.corridor | ZONE.figure;
 
 export const LIGHTS: Record<number, ArchLight> = {
-  [SLOT.torch]: { pos: [FIGURE.x - 5.5, 3.2, -1.3], dir: [1, -0.3, 0.2], color: [1, 0.93, 0.84], intensity: 0, range: 16, outer: 7.5, inner: 3, zone: ZONE.figure | ZONE.corridor },
-  [SLOT.rim]: { pos: [FIGURE.x + 2.2, 2.3, 0.4], dir: [-1, -0.15, -0.1], color: W3000, intensity: 14, range: 6, outer: 60, inner: 20, zone: ZONE.figure },
-  [SLOT.fill]: { pos: [FIGURE.x - 7, 4.3, 0.5], dir: [1, -0.45, -0.05], color: W4000, intensity: 5, range: 13, outer: 22, inner: 8, zone: ZONE.figure | ZONE.corridor },
+  [SLOT.torch]: { pos: [FIGURE.x - 5.5, 3.2, -1.3], dir: [1, -0.3, 0.2], color: [1, 0.93, 0.84], intensity: 0, range: 16, outer: 8.5, inner: 2.5, zone: C },
+  [SLOT.rim]: { pos: [FIGURE.x + 1.9, 2.5, -1.4], dir: [-1, -0.35, 0.7], color: [1, 0.82, 0.62], intensity: 30, range: 6, outer: 60, inner: 20, zone: ZONE.figure },
+  [SLOT.fill]: { pos: [FIGURE.x - 3.2, 1.2, -1.9], dir: [1, 0.05, 0.6], color: [0.66, 0.72, 1], intensity: 7, range: 8, outer: 50, inner: 16, zone: ZONE.figure },
   // the studio: a pendant over the desk and a floor uplighter in the far corner
   [SLOT.room]: { pos: [-1.95, 2.32, -3.35], dir: [0, -1, 0.08], color: W2700, intensity: 7, range: 6.5, outer: 62, inner: 22, zone: ZONE.room },
   [SLOT.room + 1]: { pos: [3.7, 1.78, 2.95], dir: [-0.15, 1, -0.2], color: W2700, intensity: 9, range: 6, outer: 78, inner: 35, zone: ZONE.room },
-
-  // Al-Ban Marj Al-Hamam: warm, fresh, clean — a lit shop in a stone courtyard
-  [SLOT.dairy]: { pos: [dairyX - 2.5, 3.4, 18.5], color: W3000, intensity: 26, range: 10, zone: ZONE.dairy },
-  [SLOT.dairy + 1]: { pos: [dairyX + 2.5, 3.4, 18.5], color: W3000, intensity: 26, range: 10, zone: ZONE.dairy },
-  [SLOT.dairy + 2]: { pos: [dairyX - 2.6, 3.28, 14.8], dir: [0, -1, -0.25], color: W3000, intensity: 18, range: 8, outer: 55, inner: 22, zone: ZONE.dairy },
-  [SLOT.dairy + 3]: { pos: [dairyX + 2.6, 3.28, 14.8], dir: [0, -1, -0.25], color: W3000, intensity: 18, range: 8, outer: 55, inner: 22, zone: ZONE.dairy },
-  [SLOT.dairy + 4]: { pos: [dairyX - 4.3, 0.15, 9.4], dir: [-0.15, 1, 0.2], color: W2700, intensity: 16, range: 8, outer: 32, inner: 12, zone: ZONE.dairy },
-  [SLOT.dairy + 5]: { pos: [dairyX + 5.0, 0.15, 19.6], dir: [0.1, 1, 0.2], color: W2700, intensity: 16, range: 8, outer: 32, inner: 12, zone: ZONE.dairy },
-
-  // AM Agency: cool, saturated accents — violet and magenta against black cladding
-  [SLOT.agency]: { pos: [agencyX, 3.05, 14.2], dir: [0, -1, 0.15], color: [0.62, 0.42, 1], intensity: 40, range: 9, outer: 62, inner: 24, zone: ZONE.agency },
-  [SLOT.agency + 1]: { pos: [agencyX - 4, 4.6, 8.5], dir: [0.35, -0.4, 1], color: [0.62, 0.74, 1], intensity: 44, range: 13, outer: 38, inner: 14, zone: ZONE.agency },
-  [SLOT.agency + 2]: { pos: [agencyX + 4.6, 0.12, 13.2], dir: [-0.25, 1, 0.25], color: [1, 0.3, 0.78], intensity: 22, range: 9, outer: 34, inner: 12, zone: ZONE.agency },
-  [SLOT.agency + 3]: { pos: [agencyX - 3.6, 0.1, 9.2], dir: [0.1, 1, 0.3], color: [0.5, 0.62, 1], intensity: 12, range: 8, outer: 45, inner: 18, zone: ZONE.agency },
-  [SLOT.agency + 4]: { pos: [agencyX + 5.8, 8.2, 8], dir: [-0.45, -1, 0.6], color: W4000, intensity: 46, range: 16, outer: 34, inner: 12, zone: ZONE.agency },
-  [SLOT.agency + 5]: { pos: [agencyX, 2.95, 18.5], dir: [0, -1, 0.05], color: [0.86, 0.8, 1], intensity: 34, range: 8, outer: 70, inner: 30, zone: ZONE.agency },
-
-  // the construction site: hard, warm work lights
-  [SLOT.site]: { pos: [siteX - 4, 2.6, 8], dir: [0.6, -0.25, 1], color: [1, 0.7, 0.4], intensity: 70, range: 18, outer: 34, inner: 12, zone: ZONE.site },
-  [SLOT.site + 1]: { pos: [siteX + 4.5, 3.2, 9], dir: [-0.7, -0.3, 1], color: [1, 0.66, 0.36], intensity: 55, range: 18, outer: 30, inner: 10, zone: ZONE.site },
-  [SLOT.site + 2]: { pos: [siteX, 3.4, 14], color: [1, 0.6, 0.3], intensity: 16, range: 9, zone: ZONE.site },
-  [SLOT.site + 3]: { pos: [siteX, 4.1, CORRIDOR.z1 - 0.6], dir: [0, -1, 0.3], color: W2700, intensity: 14, range: 7, outer: 55, inner: 25, zone: ZONE.corridor | ZONE.site },
-
-  // the bright hall beyond the end wall
-  [SLOT.hall]: { pos: [66, 10, -4], color: W4000, intensity: 0, range: 26, zone: ZONE.hall },
-  [SLOT.hall + 1]: { pos: [66, 10, 4], color: W4000, intensity: 0, range: 26, zone: ZONE.hall },
-  [SLOT.hall + 2]: { pos: [78, 10, -4], color: W4000, intensity: 0, range: 26, zone: ZONE.hall },
-  [SLOT.hall + 3]: { pos: [78, 10, 4], color: W4000, intensity: 0, range: 26, zone: ZONE.hall },
-  [SLOT.spill]: { pos: [CORRIDOR.x1 + 1.5, 2.6, 0], dir: [-1, -0.15, 0], color: W4000, intensity: 0, range: 22, outer: 50, inner: 25, zone: ZONE.corridor | ZONE.figure | ZONE.hall },
+  // the final room: three uplights in the trough under the wall, a soft fill, a spot on the plinth
+  [SLOT.hall]: { pos: [HALL.x1 - 1.5, 0.12, -4.4], dir: [0.5, 1, 0], color: W2700, intensity: 135, range: 17, outer: 66, inner: 8, zone: ZONE.hall },
+  [SLOT.hall + 1]: { pos: [HALL.x1 - 1.5, 0.12, 0], dir: [0.5, 1, 0], color: W2700, intensity: 135, range: 17, outer: 66, inner: 8, zone: ZONE.hall },
+  [SLOT.hall + 2]: { pos: [HALL.x1 - 1.5, 0.12, 4.4], dir: [0.5, 1, 0], color: W2700, intensity: 135, range: 17, outer: 66, inner: 8, zone: ZONE.hall },
+  [SLOT.hall + 3]: { pos: [104, 8.2, 0], color: W4000, intensity: 88, range: 20, zone: ZONE.hall },
+  [SLOT.hall + 4]: { pos: [111, 7.6, -5.1], dir: [0.18, -1, -0.02], color: W4000, intensity: 170, range: 11, outer: 17, inner: 8, zone: ZONE.hall },
+  [SLOT.back]: { pos: [GLASS.x + 1.6, 3.1, 0], dir: [-1, -0.3, 0], color: [1, 0.84, 0.66], intensity: 150, range: 24, outer: 62, inner: 20, zone: C },
+  [SLOT.exit]: { pos: [(EXIT_DOOR.x0 + EXIT_DOOR.x1) / 2, 6.6, 5.1], dir: [0, -1, 0.42], color: W3000, intensity: 190, range: 11, outer: 27, inner: 10, zone: ZONE.hall },
 };
-
-const WINDOW_TINT: [number, number, number][] = [
-  [1, 0.8, 0.58],
-  [0.74, 0.56, 1],
-  [1, 0.68, 0.42],
-];
 OPENINGS.forEach((o, i) => {
-  LIGHTS[SLOT.windows + i] = { pos: [o.x, 3.3, CORRIDOR.z1 + 1.4], dir: [0, -0.75, -1], color: WINDOW_TINT[i], intensity: 22, range: 9, outer: 58, inner: 22, zone: ZONE.corridor };
+  LIGHTS[SLOT.windows + i] = { pos: [o.x, 6.0, -8.6], dir: [0, -0.5, 1], color: CUE[i] as RGB, intensity: 520, range: 19, outer: 52, inner: 26, zone: ZONE.corridor | THROUGH_WINDOW };
 });
-
 CORRIDOR_LIGHT_X.forEach((x, i) => {
-  LIGHTS[SLOT.corridor + i] = { pos: [x, CORRIDOR.y1 - 0.12, CORRIDOR.z1 - 1.1], dir: [0, -1, 0.42], color: W2700, intensity: 16, range: 9.5, outer: 56, inner: 24, zone: C };
+  LIGHTS[SLOT.corridor + i] = { pos: [x, CORRIDOR.y1 - 0.12, CORRIDOR.z1 - 1.1], dir: [0, -1, 0.42], color: W2700, intensity: 15, range: 9.5, outer: 56, inner: 24, zone: C };
 });
 
 /** Current level (0..1) of every slot, for the visible fixtures that belong to the lights. */
 export const LEVELS = new Float32Array(MAX_LIGHTS);
+let shared = -1;
+
+function writeShared(index: number) {
+  shared = index;
+  SHARED[index].forEach((l, i) => {
+    LIGHTS[SLOT.street + i] = l;
+    setLight(SLOT.street + i, l, 0);
+  });
+}
 
 /** Writes every light once. */
 export function initLights() {
+  writeShared(0);
   for (const [slot, l] of Object.entries(LIGHTS)) setLight(Number(slot), l, 0);
 }
 
@@ -96,34 +152,50 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/** The slow breath of a calling window: 0.35 Hz, never fully dark. Far below anything that flickers. */
+export const pulse = (offset = 0) => 0.5 - 0.5 * Math.cos((world.clock * 0.35 + offset) * Math.PI * 2);
+
 /** Levels from the film state. Call every frame (cheap: colour writes only). */
 export function updateLights() {
   const w = world;
-  const lv = (slot: number, level: number, light: ArchLight = LIGHTS[slot]) => {
+  const lv = (slot: number, level: number) => {
     LEVELS[slot] = level;
-    setLightLevel(slot, light, level);
+    setLightLevel(slot, LIGHTS[slot], level);
   };
-  // the corridor switches on from the studio end to the far end
-  CORRIDOR_LIGHT_X.forEach((_, i) => {
-    const at = (i / CORRIDOR_LIGHT_X.length) * 0.85;
-    const near = i >= CORRIDOR_LIGHT_X.length - 3 ? 1 - 0.8 * w.focus : 1;
-    lv(SLOT.corridor + i, (0.04 + 0.96 * smooth(at, at + 0.15, w.lights)) * near);
+  const street = activeStreet();
+  if (street !== shared) writeShared(street);
+
+  // the corridor switches on from the studio end to the far end; it stays dim near the developer
+  // until he is revealed, and steps back while a window is calling
+  const n = CORRIDOR_LIGHT_X.length;
+  CORRIDOR_LIGHT_X.forEach((x, i) => {
+    const at = (i / n) * 0.85;
+    let level = 0.02 + 0.98 * smooth(at, at + 0.15, w.lights);
+    if (x > FIGURE.x - 9) level *= 0.05 + 0.2 * w.reveal;
+    else if (x > FIGURE.x - 16) level *= 0.4;
+    OPENINGS.forEach((o, k) => {
+      const near = 1 - smooth(3.5, 8.5, Math.abs(x - o.x));
+      level *= 1 - near * (0.55 + 0.25 * [w.cue1, w.cue2, w.cue3][k]);
+    });
+    lv(SLOT.corridor + i, level);
   });
   lv(SLOT.room, 1);
   lv(SLOT.room + 1, 1);
-  lv(SLOT.rim, 0.3 + 0.7 * w.name);
-  lv(SLOT.fill, (0.35 + 0.65 * w.lights) * (1 - 0.6 * w.focus));
-  lv(SLOT.torch, w.spot);
-  for (let i = 0; i < 6; i++) lv(SLOT.dairy + i, w.p1);
-  for (let i = 0; i < 6; i++) lv(SLOT.agency + i, w.p2);
-  for (let i = 0; i < 3; i++) lv(SLOT.site + i, w.p3);
-  lv(SLOT.windows, 0.25 + 0.75 * w.p1);
-  lv(SLOT.windows + 1, 0.25 + 0.75 * w.p2);
-  lv(SLOT.windows + 2, 0.2 + 0.6 * w.p3);
-  lv(SLOT.site + 3, 0.3 + 0.7 * w.lights);
-  for (let i = 0; i < 4; i++) lv(SLOT.hall + i, 0.15 + 0.85 * w.hall, HALL_LIGHT[i]);
-  lv(SLOT.spill, w.doors * (0.4 + 0.6 * w.hall), SPILL_LIGHT);
-}
 
-const HALL_LIGHT = [0, 1, 2, 3].map((i) => ({ ...LIGHTS[SLOT.hall + i], intensity: 160 }));
-const SPILL_LIGHT = { ...LIGHTS[SLOT.spill], intensity: 120 };
+  [w.p1, w.p2, w.p3].forEach((p, i) => {
+    const cue = [w.cue1, w.cue2, w.cue3][i];
+    lv(SLOT.windows + i, w.lights * (0.1 + 0.12 * p + cue * (0.34 + 0.44 * pulse(i * 0.2))));
+  });
+  const level = street < 3 ? [w.p1, w.p2, w.p3][street] : w.lane;
+  for (let i = 0; i < 6; i++) lv(SLOT.street + i, level);
+
+  lv(SLOT.back, w.back * (1 - 0.6 * smooth(0.5, 1, w.glass)));
+  lv(SLOT.rim, w.reveal);
+  lv(SLOT.fill, w.reveal);
+  lv(SLOT.torch, w.spot);
+
+  for (let i = 0; i < 3; i++) lv(SLOT.hall + i, (0.18 + 0.82 * w.hall) * (1 - 0.42 * w.reading)); // calmer while there is something to read
+  lv(SLOT.hall + 3, (0.15 + 0.85 * w.hall) * (1 - 0.35 * w.reading));
+  lv(SLOT.hall + 4, w.hall * (0.1 + 0.9 * w.model));
+  lv(SLOT.exit, w.hall * (0.06 + 0.94 * w.exitLight));
+}

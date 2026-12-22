@@ -1,21 +1,61 @@
 import * as THREE from "three";
 import { ZONE } from "@/lib/cinematic/layout";
 import { world } from "@/lib/world";
-import { cbox, type Box } from "../../geometry";
+import { cbox, merge, type Box } from "../../geometry";
 import type { Kit } from "../../kit";
 import { glassMaterial, glowMaterial, setGlow, type Library } from "../../materials/library";
 import { FONT, signTexture } from "../../materials/signs";
 import { TILE } from "../../materials/textures";
-import { courtShell, imageTexture } from "./court";
+import { imageTexture } from "./street";
+
+/** Slow bands of violet and magenta for the media facade. Pure motion graphics: no words, no claims. */
+const MEDIA_FRAG = /* glsl */ `
+uniform float uTime;
+uniform float uLevel;
+varying vec2 vUv;
+void main() {
+  vec2 p = vUv * vec2( 3.4, 1.0 );
+  float t = uTime * 0.16;
+  float a = sin( p.x * 1.7 + p.y * 2.6 + t * 2.0 + sin( p.y * 3.0 - t ) * 0.9 );
+  float b = sin( p.x * 0.9 - p.y * 3.4 - t * 1.3 + a );
+  vec3 c = mix( vec3( 0.16, 0.03, 0.42 ), vec3( 0.95, 0.12, 0.55 ), smoothstep( -0.5, 0.9, a ) );
+  c = mix( c, vec3( 0.32, 0.22, 1.0 ), smoothstep( 0.1, 1.0, b ) * 0.8 );
+  // LED pitch: columns of light, visible only as a texture
+  vec2 cell = abs( fract( vUv * vec2( 150.0, 44.0 ) ) - 0.5 );
+  c *= 0.72 + 0.28 * smoothstep( 0.5, 0.2, max( cell.x, cell.y ) );
+  gl_FragColor = vec4( c * 1.5 * uLevel, 1.0 );
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+/** The agency's initials as free-standing blocks of light, drawn as plain polygons. */
+function initials() {
+  const poly = (pts: [number, number][], holes: [number, number][][] = []) => {
+    const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+    holes.forEach((h) => shape.holes.push(new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x, y)))));
+    return shape;
+  };
+  const a = poly(
+    [[0, 0], [0.42, 0], [0.56, 0.42], [1.14, 0.42], [1.28, 0], [1.7, 0], [1.08, 2], [0.62, 2]],
+    [[[0.67, 0.78], [0.85, 1.36], [1.03, 0.78]]]
+  );
+  const m = poly([[0, 0], [0.4, 0], [0.4, 1.24], [0.8, 0.5], [1.05, 0.5], [1.45, 1.24], [1.45, 0], [1.85, 0], [1.85, 2], [1.42, 2], [0.925, 1.06], [0.43, 2], [0, 2]]);
+  const ga = new THREE.ShapeGeometry(a);
+  const gm = new THREE.ShapeGeometry(m).translate(1.86, 0, 0);
+  const da = new THREE.ExtrudeGeometry(a, { depth: 0.34, bevelEnabled: false });
+  const dm = new THREE.ExtrudeGeometry(m, { depth: 0.34, bevelEnabled: false }).translate(1.86, 0, 0);
+  return { face: merge([ga, gm]), body: merge([da, dm]) };
+}
 
 /**
  * AM Agency — a new media marketing and content agency: a dark, angular studio cantilevered over
- * a black reflecting pool, violet light fins, a magenta sign, and inside, past the glass, desks
- * with screens and a large wall display showing the project's own artwork.
+ * a black reflecting pool, a slanted media facade, violet light fins, the initials in magenta light,
+ * and inside, past the glass, desks with screens and a large wall display showing the project's own
+ * artwork. (Local coordinates: the street kit turns it to the window.)
  */
 export function buildAgency(kit: Kit, lib: Library, cx: number) {
   const Z = ZONE.agency;
-  courtShell(kit, lib, cx, Z, lib.surface("screed", Z, { color: "#3a3842", normalScale: 1.6, macro: 0.35 }), TILE.screed);
 
   const cladding = lib.plain(Z, { color: "#2a2630", roughness: 0.55, metalness: 0.3 }, { macro: 0.12, aoRadius: 0.7, aoStrength: 0.5 });
   const black = lib.plain(Z, { color: "#0d0c10", roughness: 0.35, metalness: 0.6 });
@@ -75,6 +115,34 @@ export function buildAgency(kit: Kit, lib: Library, cx: number) {
   const signTex = kit.own(signTexture([{ text: "AM AGENCY", font: FONT.display, size: 0.62, y: 0.78, weight: 700, tracking: "40px" }], { w: 1536, h: 256, color: "#ffffff" }));
   const sign = kit.own(glowMaterial("#f2a6dc", 2.2, signTex, true));
   kit.plane([cx, 3.56, 12.58], [4.2, 0.7], "-z", sign);
+  // the slanted media facade above it
+  const media = kit.own(
+    new THREE.ShaderMaterial({
+      vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }",
+      fragmentShader: MEDIA_FRAG,
+      uniforms: { uTime: { value: 0 }, uLevel: { value: 0 } },
+    })
+  );
+  const slope = new THREE.Vector3(0, 3.65, 2.3).normalize();
+  const out = new THREE.Vector3(0, 2.3, -3.65).normalize();
+  const across = new THREE.Vector3().crossVectors(slope, out);
+  const led = new THREE.PlaneGeometry(9.4, 3.1);
+  led.applyMatrix4(new THREE.Matrix4().makeBasis(across, slope, out));
+  led.translate(cx, 5.86 + out.y * 0.05, 13.8 + out.z * 0.05);
+  kit.mesh(led, media, { receive: false });
+
+  // the initials, standing at the edge of the pool
+  const { face, body } = initials();
+  const letters = new THREE.Group();
+  const faceMat = kit.own(glowMaterial("#ff5cc0", 1.9));
+  const faceMesh = new THREE.Mesh(kit.own(face), faceMat);
+  faceMesh.position.z = 0.345;
+  letters.add(new THREE.Mesh(kit.own(body), black), faceMesh);
+  letters.scale.setScalar(0.92);
+  letters.rotation.y = Math.PI - 0.22;
+  letters.position.set(cx + 5.1, 0, 12.4);
+  kit.add(letters);
+
   // soffit downlights
   const dots = kit.own(glowMaterial("#d8c8ff", 6));
   for (const dx of [-3.6, -1.2, 1.2, 3.6])
@@ -113,6 +181,9 @@ export function buildAgency(kit: Kit, lib: Library, cx: number) {
 
   return () => {
     const v = 0.3 + 0.7 * world.p2;
+    media.uniforms.uTime.value = world.clock;
+    media.uniforms.uLevel.value = v;
+    setGlow(faceMat, v);
     setGlow(fins, v);
     setGlow(sign, v);
     setGlow(dots, v);

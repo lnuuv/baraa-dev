@@ -1,15 +1,15 @@
 /**
  * Signage drawn with the site's own web fonts onto canvas textures: the halo-lit name on the
- * end wall, shop and agency signs, the construction hoarding stencil. Canvas text shapes Arabic
+ * glass wall, shop and agency signs, the construction banner. Canvas text shapes Arabic
  * correctly, so Arabic signs need no special handling.
  */
 import * as THREE from "three";
 
 export const FONT = {
-  display: '"Bricolage Grotesque Variable", "Reem Kufi Variable", sans-serif',
-  sans: '"Instrument Sans Variable", "Noto Sans Arabic Variable", sans-serif',
-  kufi: '"Reem Kufi Variable", "Noto Sans Arabic Variable", sans-serif',
-  arabic: '"Noto Sans Arabic Variable", "Reem Kufi Variable", sans-serif',
+  display: '"Bricolage Grotesque Variable", "IBM Plex Sans Arabic", sans-serif',
+  sans: '"Instrument Sans Variable", "IBM Plex Sans Arabic", sans-serif',
+  kufi: '"IBM Plex Sans Arabic", sans-serif',
+  arabic: '"IBM Plex Sans Arabic", sans-serif',
   mono: '"JetBrains Mono Variable", ui-monospace, monospace',
 };
 
@@ -96,8 +96,8 @@ export function signTexture(lines: Line[], { w = 1024, h = 256, bg = "transparen
   return finish(c);
 }
 
-/** Stencilled, slightly worn lettering on plywood (the construction hoarding). */
-export function stencilTexture(lines: Line[], { w = 1024, h = 512, color = "#1b1a17" } = {}) {
+/** Printed, slightly worn lettering (the construction banner). */
+export function stencilTexture(lines: Line[], { w = 1024, h = 512, color = "#1b1a17", bg = "transparent" } = {}) {
   const [c, x] = canvas(w, h);
   draw(x, w, h, lines, color);
   // wear: knock random specks out of the paint
@@ -109,6 +109,13 @@ export function stencilTexture(lines: Line[], { w = 1024, h = 512, color = "#1b1
     x.beginPath();
     x.arc(r() * w, r() * h, 0.6 + r() * 2.4, 0, Math.PI * 2);
     x.fill();
+  }
+  if (bg !== "transparent") {
+    // the cloth or board behind the paint
+    x.globalCompositeOperation = "destination-over";
+    x.globalAlpha = 1;
+    x.fillStyle = bg;
+    x.fillRect(0, 0, w, h);
   }
   return finish(c);
 }

@@ -1,7 +1,9 @@
 import "@fontsource-variable/bricolage-grotesque/wdth.css";
 import "@fontsource-variable/instrument-sans";
-import "@fontsource-variable/reem-kufi";
-import "@fontsource-variable/noto-sans-arabic";
+import "@fontsource/ibm-plex-sans-arabic/arabic-400.css";
+import "@fontsource/ibm-plex-sans-arabic/arabic-500.css";
+import "@fontsource/ibm-plex-sans-arabic/arabic-600.css";
+import "@fontsource/ibm-plex-sans-arabic/arabic-700.css";
 import "@fontsource-variable/jetbrains-mono";
 import "lenis/dist/lenis.css";
 import "../globals.css";

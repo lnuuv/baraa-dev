@@ -3,20 +3,22 @@ import { ZONE } from "@/lib/cinematic/layout";
 import { world } from "@/lib/world";
 import { cbox, merge, rng, tubeBetween, type Box, type Vec3 } from "../../geometry";
 import type { Kit } from "../../kit";
+import { pulse } from "../../lights";
 import { arch } from "../../materials/arch";
 import { glowMaterial, setGlow, type Library } from "../../materials/library";
 import { FONT, stencilTexture } from "../../materials/signs";
 import { TILE } from "../../materials/textures";
-import { courtShell } from "./court";
 
 /**
- * The project that does not exist yet — the visitor's. Seen through glass and never entered:
- * a concrete frame going up, rebar waiting for the next floor, scaffolding, formwork, work
- * lights on tripods, dust in their beams, and a plywood hoarding stencilled NEW BUSINESS.
+ * The project that does not exist yet — the visitor's. A concrete frame three floors up and still
+ * rising: rebar waiting for the next pour, scaffolding, formwork, blocks and cement on pallets, work
+ * lights, dust in their beams, a tower crane with its red lamp, and on the scaffolding a banner that
+ * says whose it is. (Local coordinates: the street kit turns it to the window.)
  */
 export function buildSite(kit: Kit, lib: Library, cx: number, arabic: boolean, details: boolean) {
   const Z = ZONE.site;
-  courtShell(kit, lib, cx, Z, lib.surface("screed", Z, { color: "#6b5a48", normalScale: 2, macro: 0.45, macroRough: 0.2 }), TILE.screed);
+  // the plot: compacted earth inside the pavement line
+  kit.boxes([{ min: [cx - 6.5, -0.05, 9.2], max: [cx + 6.5, 0.02, 24] }], lib.surface("screed", Z, { color: "#6b5a48", normalScale: 2, macro: 0.45, macroRough: 0.2 }), TILE.screed);
 
   const concrete = lib.surface("concrete", Z, { color: "#bdb5aa", aoRadius: 0.8, aoStrength: 0.45 });
   const plywood = lib.surface("plywood", Z);
@@ -29,8 +31,14 @@ export function buildSite(kit: Kit, lib: Library, cx: number, arabic: boolean, d
   const zs = [10.2, 15.8];
   for (const x of xs) for (const z of zs) cols.push(cbox(x, 1.65, z, 0.42, 3.3, 0.42));
   cols.push({ min: [cx - 4.6, 3.3, 9.6], max: [cx + 4.6, 3.56, 16.4] });
-  // starter columns for the next floor
-  for (const x of [cx - 4, cx]) for (const z of zs) cols.push(cbox(x, 4.06, z, 0.42, 1.0, 0.42));
+  // the second floor stands; its slab covers two bays, the third is still open to the sky
+  for (const x of xs) for (const z of zs) cols.push(cbox(x, 5.06, z, 0.42, 3.0, 0.42));
+  cols.push({ min: [cx - 4.6, 6.56, 9.6], max: [cx + 0.6, 6.82, 16.4] });
+  // starter columns for the floor after that, and the lift core running through all of them
+  for (const z of zs) cols.push(cbox(cx - 4, 7.3, z, 0.42, 0.96, 0.42));
+  cols.push({ min: [cx + 1.2, 0, 13.4], max: [cx + 1.42, 8.4, 15.6] }, { min: [cx + 1.42, 0, 15.38], max: [cx + 3.2, 7.7, 15.6] });
+  // a stair flight, seen through the frame
+  for (let i = 0; i < 11; i++) cols.push({ min: [cx - 2.7, i * 0.3, 11.4 + i * 0.3], max: [cx - 1.5, i * 0.3 + 0.3, 11.7 + i * 0.3] });
   // a beam edge and a core wall
   cols.push({ min: [cx + 2.2, 0, 17.2], max: [cx + 4.4, 3.3, 17.5] });
   kit.boxes(cols, concrete, TILE.concrete);
@@ -47,16 +55,17 @@ export function buildSite(kit: Kit, lib: Library, cx: number, arabic: boolean, d
     ])
       rebar.push(tubeBetween([x + ox, y, z + oz], [x + ox * 1.05, y + h, z + oz * 1.05], 0.012, 5));
   };
-  for (const z of zs) bars(cx + 4, 3.56, z, 1.1);
-  for (const x of [cx - 4, cx]) for (const z of zs) bars(x, 4.56, z, 0.8);
+  for (const x of [cx, cx + 4]) for (const z of zs) bars(x, 6.56, z, 1.1);
+  for (const z of zs) bars(cx - 4, 7.78, z, 0.8);
   kit.mesh(merge(rebar), rust);
 
   // formwork around one starter column, plywood sheets leaning and stacked
   kit.boxes(
     [
-      { min: [cx + 3.7, 3.56, 15.5], max: [cx + 4.3, 4.9, 15.52] },
-      { min: [cx + 3.7, 3.56, 16.08], max: [cx + 4.3, 4.9, 16.1] },
-      { min: [cx - 3.2, 0, 6.4], max: [cx - 1.98, 0.36, 8.84] },
+      { min: [cx + 3.7, 6.56, 9.9], max: [cx + 4.3, 7.8, 9.92] },
+      { min: [cx + 3.7, 6.56, 10.48], max: [cx + 4.3, 7.8, 10.5] },
+      { min: [cx + 1.0, 6.36, 9.62], max: [cx + 4.6, 6.42, 16.3] },
+      { min: [cx - 5.9, 0, 11.2], max: [cx - 5.0, 0.36, 13.6] },
     ],
     plywood,
     TILE.plywood
@@ -83,9 +92,9 @@ export function buildSite(kit: Kit, lib: Library, cx: number, arabic: boolean, d
     [cx - 2.6, cx - 0.1],
     [cx + 0.1, cx + 2.6],
   ] as const) {
-    barrier.push(tubeBetween([a, 1.0, 5.2], [b, 1.0, 5.2], 0.02, 6), tubeBetween([a, 0.25, 5.2], [b, 0.25, 5.2], 0.02, 6));
-    for (let x = a; x <= b + 1e-3; x += (b - a) / 8) barrier.push(tubeBetween([x, 0.25, 5.2], [x, 1.0, 5.2], 0.008, 4));
-    barrier.push(tubeBetween([a, 0, 5.0], [a, 1.0, 5.2], 0.02, 6), tubeBetween([b, 0, 5.0], [b, 1.0, 5.2], 0.02, 6));
+    barrier.push(tubeBetween([a, 1.0, 8.2], [b, 1.0, 8.2], 0.02, 6), tubeBetween([a, 0.25, 8.2], [b, 0.25, 8.2], 0.02, 6));
+    for (let x = a; x <= b + 1e-3; x += (b - a) / 8) barrier.push(tubeBetween([x, 0.25, 8.2], [x, 1.0, 8.2], 0.008, 4));
+    barrier.push(tubeBetween([a, 0, 8.0], [a, 1.0, 8.2], 0.02, 6), tubeBetween([b, 0, 8.0], [b, 1.0, 8.2], 0.02, 6));
   }
   kit.mesh(merge(barrier), steel);
 
@@ -94,30 +103,68 @@ export function buildSite(kit: Kit, lib: Library, cx: number, arabic: boolean, d
   const blocks: Box[] = [];
   for (let i = 0; i < 4; i++)
     for (let j = 0; j < 3; j++)
-      for (let k = 0; k < 4; k++) blocks.push(cbox(cx + 2.6 + i * 0.41, 0.17 + 0.1 + k * 0.21, 6.4 + j * 0.21, 0.4, 0.2, 0.2));
-  blocks.push({ min: [cx + 2.35, 0, 6.15], max: [cx + 4.4, 0.16, 7.2] });
+      for (let k = 0; k < 4; k++) blocks.push(cbox(cx + 2.6 + i * 0.41, 0.17 + 0.1 + k * 0.21, 10.6 + j * 0.21, 0.4, 0.2, 0.2));
+  blocks.push({ min: [cx + 2.35, 0, 10.35], max: [cx + 4.4, 0.16, 11.4] });
   kit.boxes(blocks, lib.surface("concrete", Z, { color: "#9c968e", normalScale: 1.6 }), TILE.concrete);
   const bags: Box[] = [];
-  for (let i = 0; i < 7; i++) bags.push(cbox(cx - 1.2 + (i % 4) * 0.48 + r() * 0.05, 0.08 + Math.floor(i / 4) * 0.15, 6.9 + r() * 0.08, 0.44, 0.15, 0.62));
+  for (let i = 0; i < 7; i++) bags.push(cbox(cx - 1.2 + (i % 4) * 0.48 + r() * 0.05, 0.08 + Math.floor(i / 4) * 0.15, 10.6 + r() * 0.08, 0.44, 0.15, 0.62));
   kit.boxes(bags, lib.plain(Z, { color: "#b7ad9b", roughness: 0.95, metalness: 0 }, { macro: 0.3 }));
 
-  /* ------------------------------------------------ the hoarding */
-  kit.boxes([{ min: [cx - 6.4, 0, 21.4], max: [cx + 6.4, 2.6, 21.5] }], plywood, TILE.plywood);
-  const posts: Box[] = [];
-  for (let x = cx - 6; x <= cx + 6; x += 2) posts.push(cbox(x, 1.3, 21.55, 0.08, 2.6, 0.08));
-  kit.boxes(posts, lib.surface("oak", Z, { color: "#b49a76" }), TILE.oak);
+  /* ------------------------------------------------ the banner: whose building this is */
   const lines = arabic
     ? [
-        { text: "مشروع جديد", font: FONT.kufi, size: 0.36, y: 0.5, weight: 700, dir: "rtl" as CanvasDirection },
-        { text: "NEW BUSINESS", font: FONT.display, size: 0.2, y: 0.8, weight: 800, tracking: "24px", stretch: "condensed" as CanvasFontStretch },
+        { text: "مشروعك", font: FONT.kufi, size: 0.5, y: 0.52, weight: 700, dir: "rtl" as CanvasDirection },
+        { text: "YOUR BUILD", font: FONT.display, size: 0.19, y: 0.86, weight: 700, tracking: "30px", color: "#c5261a" },
       ]
     : [
-        { text: "NEW BUSINESS", font: FONT.display, size: 0.36, y: 0.48, weight: 800, tracking: "24px", stretch: "condensed" as CanvasFontStretch },
-        { text: "مشروع جديد", font: FONT.kufi, size: 0.18, y: 0.8, weight: 700, dir: "rtl" as CanvasDirection },
+        { text: "YOUR BUILD", font: FONT.display, size: 0.5, y: 0.56, weight: 800, tracking: "10px", stretch: "condensed" as CanvasFontStretch },
+        { text: "BUILD YOUR WEBSITE", font: FONT.display, size: 0.17, y: 0.86, weight: 600, tracking: "26px", color: "#c5261a" },
       ];
-  const stencil = kit.own(stencilTexture(lines, { w: 2048, h: 512, color: "#1c1a17" }));
-  const paintMat = kit.own(arch({ map: stencil, transparent: true, roughness: 0.85, metalness: 0 }, { zone: Z, macro: 0.08 }));
-  kit.plane([cx, 1.45, 21.38], [8, 2], "-z", paintMat);
+  const cloth = kit.own(stencilTexture(lines, { w: 2048, h: 600, color: "#1c1a17", bg: "#e9e2d3" }));
+  const clothMat = kit.own(arch({ map: cloth, roughness: 0.9, metalness: 0, side: THREE.DoubleSide }, { zone: Z, macro: 0.12 }));
+  const sheet = new THREE.PlaneGeometry(5.6, 1.64, 40, 8);
+  const sp = sheet.getAttribute("position");
+  // laced to the tubes at top and bottom, so it bellies a little in between
+  for (let i = 0; i < sp.count; i++) {
+    const u = sp.getX(i) / 2.8;
+    const v = sp.getY(i) / 0.82;
+    sp.setZ(i, (1 - v * v) * 0.07 * (0.6 + 0.4 * Math.sin(u * 7)) + 0.015 * Math.sin(u * 23 + v * 3));
+  }
+  sheet.computeVertexNormals();
+  sheet.rotateY(Math.PI);
+  sheet.translate(cx - 0.6, 2.93, 8.6);
+  kit.mesh(sheet, clothMat, { receive: false });
+
+  /* ------------------------------------------------ the tower crane behind, waiting for the next lift */
+  const crane: THREE.BufferGeometry[] = [];
+  const kx = cx - 4.4;
+  const kz = 20;
+  const H = 17;
+  const m = 0.55;
+  const corners: [number, number][] = [[-m, -m], [m, -m], [m, m], [-m, m]];
+  for (const [ox, oz] of corners) crane.push(tubeBetween([kx + ox, 0, kz + oz], [kx + ox, H, kz + oz], 0.05, 5));
+  for (let y = 0; y < H - 0.5; y += 1.4)
+    corners.forEach(([ox, oz], i) => {
+      const [nx, nz] = corners[(i + 1) % 4];
+      crane.push(tubeBetween([kx + ox, y, kz + oz], [kx + nx, y + 1.4, kz + nz], 0.025, 4));
+    });
+  // jib toward the building, counter-jib behind, tie bars from the tower head
+  const jib = (x: number, y: number) => [x, y, kz] as Vec3;
+  crane.push(tubeBetween(jib(kx - 4.5, H), jib(kx + 13, H), 0.06, 5), tubeBetween(jib(kx - 4.5, H + 0.8), jib(kx + 12.6, H + 0.7), 0.045, 5));
+  for (let x = kx - 4; x < kx + 12.6; x += 1.1) crane.push(tubeBetween(jib(x, H), jib(x + 0.55, H + 0.75), 0.022, 4), tubeBetween(jib(x + 0.55, H + 0.75), jib(x + 1.1, H), 0.022, 4));
+  crane.push(tubeBetween(jib(kx, H), jib(kx, H + 3), 0.07, 5), tubeBetween(jib(kx, H + 3), jib(kx + 9, H + 0.7), 0.02, 4), tubeBetween(jib(kx, H + 3), jib(kx - 4.2, H + 0.8), 0.02, 4));
+  crane.push(tubeBetween(jib(kx + 7.4, H), jib(kx + 7.4, 10.2), 0.012, 4));
+  kit.mesh(merge(crane), lib.plain(Z, { color: "#a5391f", roughness: 0.55, metalness: 0.4 }));
+  kit.boxes([cbox(kx - 3.8, H - 0.6, kz, 1.4, 1.1, 0.9), cbox(kx + 7.4, 10.05, kz, 0.3, 0.4, 0.3)], concrete, TILE.concrete);
+  const beacon = kit.own(glowMaterial("#ff2a18", 9));
+  const beacons: THREE.BufferGeometry[] = [];
+  for (const [bx, by] of [
+    [kx, H + 3.1],
+    [kx + 13, H + 0.1],
+  ]) beacons.push(new THREE.SphereGeometry(0.13, 12, 8).translate(bx, by, kz));
+  // two hazard lamps on the barrier share its light
+  for (const bx of [cx - 2.6, cx + 2.6]) beacons.push(new THREE.SphereGeometry(0.07, 12, 8).translate(bx, 1.09, 8.2));
+  kit.mesh(merge(beacons), beacon, { receive: false });
 
   /* ------------------------------------------------ work lights on tripods */
   const heads = kit.own(glowMaterial("#fff0d8", 12));
@@ -138,15 +185,15 @@ export function buildSite(kit: Kit, lib: Library, cx: number, arabic: boolean, d
     head.lookAt(x + aim[0], h + 0.16 + aim[1], z + aim[2]);
     kit.add(head);
   };
-  tripod(cx - 4, 8, 2.45, [0.6, -0.25, 1]);
-  tripod(cx + 4.5, 9, 3.05, [-0.7, -0.3, 1]);
+  tripod(cx - 4.4, 9.1, 2.45, [0.5, 0.05, 1]);
+  tripod(cx + 4.6, 9.3, 3.05, [-0.55, 0.05, 1]);
 
   /* ------------------------------------------------ dust drifting in the light */
   let dust: THREE.Points | null = null;
   if (details) {
     const n = 900;
     const p = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) p.set([cx + (r() - 0.5) * 10, r() * 4.5, 7 + r() * 10], i * 3);
+    for (let i = 0; i < n; i++) p.set([cx + (r() - 0.5) * 10, r() * 5.5, 8.5 + r() * 9], i * 3);
     const geo = kit.own(new THREE.BufferGeometry());
     geo.setAttribute("position", new THREE.BufferAttribute(p, 3));
     const mat = kit.own(
@@ -156,8 +203,10 @@ export function buildSite(kit: Kit, lib: Library, cx: number, arabic: boolean, d
     kit.add(dust);
   }
 
-  return (t: number) => {
+  return () => {
+    const t = world.clock;
     setGlow(heads, 0.4 + 0.6 * world.p3);
+    setGlow(beacon, 0.35 + 0.65 * pulse(0.4));
     if (dust) {
       dust.position.y = Math.sin(t * 0.13) * 0.15;
       dust.position.x = Math.sin(t * 0.07) * 0.3;

@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useMemo } from "react";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { ROOM, WINDOW, ZONE } from "@/lib/cinematic/layout";
+import { BACK_DOOR, ROOM, WINDOW, ZONE } from "@/lib/cinematic/layout";
+import { world } from "@/lib/world";
 import { cbox, cylinderAt, rng, type Box } from "../geometry";
 import { Kit } from "../kit";
 import { glassMaterial, glowMaterial, type Library } from "../materials/library";
@@ -45,13 +47,14 @@ function screenTexture() {
 /**
  * The studio: the room the visitor discovers they are standing in once the camera pulls back from
  * the glass. Plaster walls, an oak floor, a desk under a pendant facing the city, a reading chair,
- * a bookshelf, and on the right a tall opening into the corridor.
+ * a bookshelf, on the right a tall opening into the corridor, and behind the visitor a door.
  */
 function buildRoom(lib: Library) {
   const kit = new Kit("studio");
   const Z = ZONE.room;
   const { x0, x1, y1, z0, z1 } = ROOM;
   const W = WINDOW;
+  const B = BACK_DOOR;
   const wz0 = W.glassZ - W.depth / 2;
 
   const plaster = lib.surface("plaster", Z, { color: "#e9e1d4", aoRadius: 0.8, aoStrength: 0.45 });
@@ -65,7 +68,10 @@ function buildRoom(lib: Library) {
   /* ------------------------------------------------ shell */
   const walls: Box[] = [
     { min: [x0 - 0.2, 0, wz0], max: [x0, y1, z1 + 0.2] }, // left
-    { min: [x0 - 0.2, 0, z1], max: [x1 + 0.3, y1, z1 + 0.2] }, // back
+    // back, around the door the film comes home through
+    { min: [x0 - 0.2, 0, z1], max: [B.x0, y1, z1 + 0.2] },
+    { min: [B.x1, 0, z1], max: [x1 + 0.3, y1, z1 + 0.2] },
+    { min: [B.x0, B.h, z1], max: [B.x1, y1, z1 + 0.2] },
     // the city wall, around the window opening
     { min: [x0 - 0.2, 0, wz0], max: [W.x0, y1, z0] },
     { min: [W.x1, 0, wz0], max: [x1 + 0.3, y1, z0] },
@@ -83,7 +89,8 @@ function buildRoom(lib: Library) {
   kit.boxes(
     [
       { min: [x0, 0, z0], max: [x0 + 0.015, 0.08, z1] },
-      { min: [x0, 0, z1 - 0.015], max: [x1, 0.08, z1] },
+      { min: [x0, 0, z1 - 0.015], max: [B.x0, 0.08, z1] },
+      { min: [B.x1, 0, z1 - 0.015], max: [x1, 0.08, z1] },
     ],
     lib.plain(Z, { color: "#2b2723", roughness: 0.6, metalness: 0 })
   );
@@ -209,11 +216,33 @@ function buildRoom(lib: Library) {
   });
   kit.add(books);
 
-  return kit;
+  /* ------------------------------------------------ the back door: closed until the walk home */
+  kit.boxes(
+    [
+      { min: [B.x0 - 0.05, 0, z1 - 0.02], max: [B.x0, B.h + 0.05, z1 + 0.24] },
+      { min: [B.x1, 0, z1 - 0.02], max: [B.x1 + 0.05, B.h + 0.05, z1 + 0.24] },
+      { min: [B.x0, B.h, z1 - 0.02], max: [B.x1, B.h + 0.05, z1 + 0.24] },
+    ],
+    steel
+  );
+  const leaf = new THREE.Group();
+  leaf.position.set(B.x0, 0, z1 + 0.16);
+  const w = B.x1 - B.x0;
+  leaf.add(
+    new THREE.Mesh(kit.own(new THREE.BoxGeometry(w - 0.01, B.h - 0.01, 0.05).translate(w / 2, B.h / 2, 0)), lib.surface("oak", Z | ZONE.lane, { color: "#8a6a4a" })),
+    new THREE.Mesh(kit.own(new THREE.BoxGeometry(0.02, 0.9, 0.03).translate(w - 0.12, 1.1, 0.06)), steel)
+  );
+  kit.add(leaf);
+  const update = () => {
+    leaf.rotation.y = -world.backDoor * 1.75;
+  };
+
+  return { kit, update };
 }
 
 export default function ViewingRoom({ lib }: { lib: Library }) {
-  const kit = useMemo(() => buildRoom(lib), [lib]);
-  useEffect(() => () => kit.dispose(), [kit]);
-  return <primitive object={kit.root} />;
+  const built = useMemo(() => buildRoom(lib), [lib]);
+  useEffect(() => () => built.kit.dispose(), [built]);
+  useFrame(() => built.update());
+  return <primitive object={built.kit.root} />;
 }

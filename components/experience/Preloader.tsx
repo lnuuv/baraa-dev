@@ -5,7 +5,7 @@ import { registerMotion } from "@/lib/animations/timelines";
 import { FAIL_EVENT, READY_EVENT, REVEAL_EVENT, STAGE_EVENT, world } from "@/lib/world";
 
 // a link straight into the film (#am-agency …) waits for the part of the world it lands in
-const STAGE_FOR: Record<string, number> = { developer: 2, work: 3, "marj-al-hamam": 3, "am-agency": 3, "new-business": 3 };
+const STAGE_FOR: Record<string, number> = { developer: 2, work: 3, "marj-al-hamam": 3, "am-agency": 3, "new-business": 3, services: 4, design: 4, process: 4, about: 4, tools: 4, contact: 4, direct: 4, door: 4 };
 
 interface Props {
   t: { line: string; aria: string };

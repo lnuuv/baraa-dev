@@ -45,6 +45,12 @@ export class Kit {
     return this.mesh(g, material, { receive: false });
   }
 
+  /** Draws or skips everything in the kit; returns what it was told, so callers can stop there. */
+  show(on: boolean) {
+    this.root.visible = on;
+    return on;
+  }
+
   add<T extends THREE.Object3D>(o: T) {
     this.root.add(o);
     return o;

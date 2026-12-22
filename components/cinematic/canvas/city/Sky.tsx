@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { world } from "@/lib/world";
 import { skyFragment, skyVertex } from "./cityShaders";
 
 /** The night sky over Amman: navy overhead, the city's warm light-pollution dome, a thin cloud deck, a few stars. */
@@ -30,9 +31,9 @@ export default function Sky() {
     [mesh]
   );
 
-  useFrame((state, dt) => {
+  useFrame((state) => {
     mesh.position.copy(state.camera.position);
-    mesh.material.uniforms.uTime.value += Math.min(dt, 0.1);
+    mesh.material.uniforms.uTime.value = world.clock;
   });
 
   return <primitive object={mesh} />;
