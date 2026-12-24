@@ -63,14 +63,18 @@ const timeA = plain(times, K + 1, { componentType: 5126, type: "SCALAR", min: [0
 const samplers = [], channels = [];
 for (const [j, path, f] of clip) { const c = path === "rotation" ? 4 : 3, v = new Float32Array((K + 1) * c); times.forEach((t, i) => v.set(f(t), i * c)); samplers.push({ input: timeA, output: plain(v, K + 1, { componentType: 5126, type: c === 4 ? "VEC4" : "VEC3" }), interpolation: "LINEAR" }); channels.push({ sampler: samplers.length - 1, target: { node: j, path } }); }
 const inv = plain(ib, J.length, { componentType: 5126, type: "MAT4" });
-// one sheet: skin on the left, cloth on the right
+// one sheet: skin on the left, cloth on the right. A figure of plain colours (blocks.py) brings its own, small and exact.
 const Z = LV === "full" ? 1024 : 768;
-const [a, b] = await Promise.all(["skin.png", "cloth.png"].map((f) => sharp(S + f).resize(Z, Z, { kernel: "lanczos3" }).removeAlpha().raw().toBuffer()));
-const sheet = Buffer.alloc(Z * 2 * Z * 3); for (let y = 0; y < Z; y++) { a.copy(sheet, y * Z * 6, y * Z * 3, (y + 1) * Z * 3); b.copy(sheet, y * Z * 6 + Z * 3, y * Z * 3, (y + 1) * Z * 3); }
-const img = await sharp(sheet, { raw: { width: Z * 2, height: Z, channels: 3 } }).webp({ quality: 88, smartSubsample: true }).toBuffer();
+const painted = async () => {
+  const [a, b] = await Promise.all(["skin.png", "cloth.png"].map((f) => sharp(S + f).resize(Z, Z, { kernel: "lanczos3" }).removeAlpha().raw().toBuffer()));
+  const sheet = Buffer.alloc(Z * 2 * Z * 3); for (let y = 0; y < Z; y++) { a.copy(sheet, y * Z * 6, y * Z * 3, (y + 1) * Z * 3); b.copy(sheet, y * Z * 6 + Z * 3, y * Z * 3, (y + 1) * Z * 3); }
+  return sharp(sheet, { raw: { width: Z * 2, height: Z, channels: 3 } }).webp({ quality: 88, smartSubsample: true }).toBuffer();
+};
+const plainSheet = () => sharp(readFileSync(S + meta.sheet.file), { raw: { width: meta.sheet.width, height: meta.sheet.height, channels: 3 } }).webp({ lossless: true }).toBuffer();
+const img = await (meta.sheet ? plainSheet() : painted());
 bufferViews.push({ buffer: 0, byteOffset: push(img), byteLength: img.byteLength });
 const json = {
-  asset: { version: "2.0", generator: "albaraa: built in Blender 5.3 on the CC0 human base mesh" },
+  asset: { version: "2.0", generator: meta.sheet ? "albaraa: built from blocks in Blender 5.3" : "albaraa: built in Blender 5.3 on the CC0 human base mesh" },
   extensionsUsed: ["EXT_meshopt_compression", "EXT_texture_webp"], extensionsRequired: ["EXT_meshopt_compression", "EXT_texture_webp"],
   scene: 0, scenes: [{ nodes: [J.length] }],
   nodes: [...nodes, { name: "albaraa", children: [0, J.length + 1] }, { name: "figure", mesh: 0, skin: 0 }],

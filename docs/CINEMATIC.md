@@ -124,30 +124,22 @@ pictures, and has separate Arabic ones where the words stand beside the subject.
 
 ## 5. The figure
 
-Albaraa was made with Blender, by script, from his own photos. The starting point is the realistic male
-body from Blender Studio's human base meshes; everything that makes it him is measured on or painted from
-the photos.
+The figure is a block character that Albaraa designed himself, with an AI image tool. One Blender script
+builds it in 3D from that picture, with the same shapes and colours.
 
-| Step (`scripts/figure/`) | What it does |
+| File (`scripts/figure/`) | What it does |
 | --- | --- |
-| `base.py` | reads the base body and the eyeballs |
-| `fit.py`, `marks.py` | finds the camera of each photo from landmarks on the face |
-| `warp.py` | moves the base face until it lies on the photos |
-| `rig.py`, `slim.py`, `pose.py` | skeleton, his build, hands to the pockets |
-| `tex.py` | takes the skin colour from the portrait, evens out its light, paints the rest |
-| `cloth.py`, `cloth_tex.py` | sews the polo and the jeans and simulates them on the body |
-| `hair.py`, `build.py` | grows the hair, puts everything together, bakes the corner shading |
+| `blocks.py` | builds the head, hair, polo, arms, watch, jeans and shoes, the skeleton and the shade in the corners |
 | `pack.mjs` | writes the GLB with an idle clip and meshopt compression |
 
-| File | Vertices | Triangles | Size |
-| --- | --- | --- | --- |
-| `public/models/albaraa.glb` | 185,709 | 244,988 | 2,072 KB |
-| `public/models/albaraa-lite.glb` (low tier) | 63,158 | 93,084 | 836 KB |
+Every square has one plain colour, so the picture on the model is tiny and stays sharp at any distance.
+`public/models/albaraa.glb` has 23,462 vertices and 21,366 triangles in 237 KB, and every device gets the
+same file. The design ends at the thigh, so the shoes are a guess.
 
-`npm run bake:figure` runs all steps; the top of `scripts/bake-figure.mjs` says what it needs. **The photos
-are private and are not in the repository.** No photo shows his shoes, so the ones he wears are a guess.
+`npm run bake:figure` runs both steps; the top of `scripts/bake-figure.mjs` says what it needs. The other
+Python files in `scripts/figure/` made the earlier figure, a likeness from photos. The site no longer uses it.
 
-To use a different model, export a GLB under the same two names:
+To use a different model, export a GLB under the same name:
 
 - one skinned mesh, in metres, feet on the floor, facing +z, about 1.8 m tall;
 - a bone called `head` (it turns toward the visitor);
@@ -159,7 +151,7 @@ The sand works with any model. Take new stills after changing it.
 ## 6. What is procedural
 
 The city, buildings, streets, furniture and materials are all generated in code or on the graphics card.
-The only model that did not start in this repository is the base body of the figure (section 5). The
+The figure is built by a script in this repository too (section 5). The
 project artwork on the shop poster and the agency screens is the real
 artwork in `public/projects`. Each scene is one module and can be exchanged for a GLB on its own.
 

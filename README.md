@@ -17,7 +17,7 @@ npm run dev      # http://localhost:3000
 npm run build && npm start
 npm run lint
 npm run stills        # new pictures for the simple page, with the site running
-npm run bake:figure   # rebuilds the 3D figure; needs Blender and private photos, see the script
+npm run bake:figure   # rebuilds the 3D figure; needs Blender, see the script
 ```
 
 ## Things to fill in

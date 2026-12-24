@@ -16,15 +16,17 @@ import { buildSandFall, type SandFall } from "./SandFall";
 
 /**
  * The figure is an ordinary GLB: one skinned mesh in metres, feet on the floor, facing +z, with a
- * skeleton that has a bone called "head" and one looping clip. It is built in Blender from photographs
- * of him (scripts/figure, docs/CINEMATIC.md "The figure").
+ * skeleton that has a bone called "head" and one looping clip. It is his own block character, built in
+ * Blender (scripts/figure/blocks.py, docs/CINEMATIC.md "The figure"), and light enough for every device.
  */
-const MODEL = { full: "/models/albaraa.glb", lite: "/models/albaraa-lite.glb" };
+const MODEL = "/models/albaraa.glb";
 
 interface Figure {
   root: THREE.Object3D;
   mesh: THREE.SkinnedMesh;
   head: THREE.Object3D | null;
+  /** How the clip alone holds the head, before it turns to the visitor. */
+  bare: THREE.Quaternion;
   mixer: THREE.AnimationMixer;
   idle: THREE.AnimationAction | null;
   length: number;
@@ -69,12 +71,14 @@ function buildFigure(gltf: GLTF, shadows: boolean, grains: number): Figure {
   gltf.scene.rotation.y = -Math.PI / 2;
   gltf.scene.add(sand.root);
   const mixer = new THREE.AnimationMixer(gltf.scene);
+  const head = gltf.scene.getObjectByName("head") ?? null;
   const clip = gltf.animations[0];
   const idle = clip ? mixer.clipAction(clip).play() : null;
   return {
     root: gltf.scene,
     mesh: m,
-    head: gltf.scene.getObjectByName("head") ?? null,
+    head,
+    bare: head?.quaternion.clone() ?? new THREE.Quaternion(),
     mixer,
     idle,
     length: clip?.duration ?? 1,
@@ -132,7 +136,7 @@ export default function Developer({ tier }: { tier: Tier }) {
     let built: Figure | null = null;
     new GLTFLoader()
       .setMeshoptDecoder(MeshoptDecoder)
-      .loadAsync(tier === "low" ? MODEL.lite : MODEL.full)
+      .loadAsync(MODEL)
       .then(async (gltf) => {
         if (!live) return;
         const next = (built = buildFigure(gltf, shadows, grains));
@@ -185,8 +189,11 @@ export default function Developer({ tier }: { tier: Tier }) {
         // he holds still as soon as the sand starts to run, exactly where the grains expect him
         const alive = 1 - THREE.MathUtils.smoothstep(world.sand, 0.0, 0.06);
         figure.idle?.setEffectiveWeight(alive);
+        // (the mixer writes a bone only when its value changes: with the motion paused, the turn below would add up)
+        figure.head?.quaternion.copy(figure.bare);
         figure.mixer.setTime(world.clock % figure.length);
         if (figure.head) {
+          figure.bare.copy(figure.head.quaternion);
           // he looks at the visitor, within what a relaxed neck allows
           const dx = figure.root.position.x - camera.position.x;
           const yaw = THREE.MathUtils.clamp(Math.atan2(camera.position.z - FIGURE.z, Math.max(dx, 0.5)), -0.5, 0.5);
