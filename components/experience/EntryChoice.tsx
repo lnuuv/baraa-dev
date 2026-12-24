@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Brand from "@/components/ui/Brand";
 import type { Copy } from "@/content/copy";
 import { canDraw, failFilm } from "@/lib/cinematic/fail";
+import { unlockSound } from "@/lib/sound/switch";
 import { stills } from "@/lib/stills";
 import { chooseView, isChoosing, type View } from "@/lib/view";
 
@@ -47,7 +48,10 @@ export default function EntryChoice({ t }: { t: Copy }) {
   const choose = (view: View) => {
     if (leaving) return;
     setLeaving(view);
-    if (view === "film") warm();
+    if (view === "film") {
+      warm();
+      unlockSound(); // browsers ask for a click before any sound, and this is it
+    }
     window.setTimeout(() => {
       for (const n of document.body.children) if (n instanceof HTMLElement) n.inert = false;
       window.scrollTo(0, 0);

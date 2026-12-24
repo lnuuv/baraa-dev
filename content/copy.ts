@@ -99,6 +99,8 @@ const en = {
   },
   controls: {
     aria: "Viewing options",
+    mute: "Mute sound",
+    unmute: "Turn sound on",
     pause: "Pause motion",
     play: "Resume motion",
     still: "Simple view, without 3D",
@@ -300,6 +302,8 @@ const ar: Copy = {
   },
   controls: {
     aria: "خيارات العرض",
+    mute: "كتم الصوت",
+    unmute: "تشغيل الصوت",
     pause: "إيقاف الحركة",
     play: "استئناف الحركة",
     still: "عرض بسيط بدون 3D",
