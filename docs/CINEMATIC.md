@@ -175,6 +175,9 @@ Intel HD 620 graphics and 4 GB of memory:
   slowest scene 41) and 56 fps at 390×844 in the same browser. The first time through there are a few
   single frames of 0.1 to 0.35 s.
 
+The block figure came after that pass. With it, the type check, ESLint and `next build` pass, and his scenes
+were looked at on the high tier at 1366×768 and the low tier at 390×844; the full pass was not repeated.
+
 Not checked: a real phone, Safari, Firefox, a screen reader, and the high tier's speed on a strong
 graphics card (here only some of its scenes were looked at, for the stills). On the test laptop the opening
 title stays up for 7 to 13 seconds before the city appears, and the whole world is there after 20 to 27.
