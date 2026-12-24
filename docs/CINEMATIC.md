@@ -119,7 +119,8 @@ standing around the hole, and the rubble stays on the floor.
 `StoneText.tsx`. The wall file has seven stones; more than that needs a new entry in `PLACES` in `wall.py`.
 
 **The simple page.** Its pictures are frames of the film, so both versions show the same places. After
-changing a scene, take them again with the site running: `npm run stills`. The script can also take single
+changing a scene, take them again with the site running: `npm run stills`. The site imports them
+(`lib/stills.ts`), so a new picture gets a new address and no browser keeps showing the old one. The script can also take single
 pictures, and has separate Arabic ones where the words stand beside the subject.
 
 ## 5. The figure
@@ -175,8 +176,16 @@ Intel HD 620 graphics and 4 GB of memory:
   slowest scene 41) and 56 fps at 390×844 in the same browser. The first time through there are a few
   single frames of 0.1 to 0.35 s.
 
-The block figure came after that pass. With it, the type check, ESLint and `next build` pass, and his scenes
-were looked at on the high tier at 1366×768 and the low tier at 390×844; the full pass was not repeated.
+The dark version and the block figure came after that pass. With both in place, checked again the same day:
+
+- type check, ESLint and `next build` pass;
+- the whole film forward and backward in Arabic, and every menu link, the exit door, the pause button and an
+  empty contact form in English: no wrong positions, no console errors;
+- both languages at 390×844 with touch, and the simple page at 1440×900 and 375×812;
+- keyboard, the first screen, and WebGL switched off;
+- frame rate on the low tier: 59 fps on average at 390×844. At 1366×768 three runs gave 42 to 46 fps, with
+  single pauses of 0.2 to 1 s in a different place each time. The city, which had not changed, was slower than
+  before too, and the laptop had only about 500 MB of memory free, so measure again after a restart.
 
 Not checked: a real phone, Safari, Firefox, a screen reader, and the high tier's speed on a strong
 graphics card (here only some of its scenes were looked at, for the stills). On the test laptop the opening

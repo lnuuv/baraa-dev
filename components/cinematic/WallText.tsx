@@ -4,6 +4,7 @@ import AmmanTime from "@/components/ui/AmmanTime";
 import ContactForm from "@/components/ui/ContactForm";
 import SocialLinks from "@/components/ui/SocialLinks";
 import type { Copy } from "@/content/copy";
+import { stills } from "@/lib/stills";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -121,7 +122,7 @@ export default function WallText({ t }: { t: Copy }) {
             </h2>
             <p className="wall-text">{t.contact.intro}</p>
             <div className="beat-still still-door" aria-hidden="true" data-still>
-              <Image className="still-img" src="/stills/door.webp" alt="" width={1600} height={900} sizes="50vw" data-still-img />
+              <Image className="still-img" src={stills.door} alt="" width={1600} height={900} sizes="50vw" data-still-img />
             </div>
             <ContactForm t={t.contact.form} send={t.cursor.send} />
           </Item>
@@ -130,7 +131,7 @@ export default function WallText({ t }: { t: Copy }) {
         <footer>
           {/* the simple page ends where it began, over the city */}
           <div className="beat-still still-hill" aria-hidden="true" data-still>
-            <Image className="still-img" src="/stills/city.webp" alt="" width={1600} height={900} sizes="(max-aspect-ratio: 1/1) 120vw, 100vw" data-still-img />
+            <Image className="still-img" src={stills.city} alt="" width={1600} height={900} sizes="(max-aspect-ratio: 1/1) 120vw, 100vw" data-still-img />
           </div>
           <Item id="direct" className="wall-foot">
             <h2 className="wall-statement">{t.footer.title}</h2>

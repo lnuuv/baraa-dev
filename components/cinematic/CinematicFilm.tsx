@@ -5,6 +5,7 @@ import { site } from "@/config/site";
 import type { Copy, Lang } from "@/content/copy";
 import { projects } from "@/content/projects";
 import { FILM_UNITS } from "@/lib/cinematic/shots";
+import { stills } from "@/lib/stills";
 import CinematicStage from "./CinematicStage";
 import StoneText from "./StoneText";
 import WallText from "./WallText";
@@ -12,11 +13,11 @@ import WallText from "./WallText";
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
- * A frame of the film, for the simple page only (scripts/film/stills.mjs shoots them). They are cropped to
+ * A frame of the film, for the simple page only (lib/stills.ts). They are cropped to
  * taller frames than their own 16:9, so `sizes` speaks of the picture before the crop.
  */
-const Still = ({ name, className = "", alt = "", sizes = "(max-aspect-ratio: 1/1) 180vh, 112vw" }: { name: string; className?: string; alt?: string; sizes?: string }) => (
-  <Image className={`still-img ${className}`} src={`/stills/${name}.webp`} alt={alt} width={1600} height={900} sizes={sizes} data-still-img />
+const Still = ({ name, className = "", alt = "", sizes = "(max-aspect-ratio: 1/1) 180vh, 112vw" }: { name: keyof typeof stills; className?: string; alt?: string; sizes?: string }) => (
+  <Image className={`still-img ${className}`} src={stills[name]} alt={alt} width={1600} height={900} sizes={sizes} data-still-img />
 );
 
 const PINS = [
@@ -219,7 +220,7 @@ export default function CinematicFilm({ t, lang }: { t: Copy; lang: Lang }) {
           {/* the 3D figure in his light: the whole frame on wide screens, the portrait on narrow ones */}
           <div className="beat-still beat-still-dev" aria-hidden="true" data-still>
             <Still name={ar ? "developer-ar" : "developer"} className="still-wide" />
-            <Image className="still-img still-figure" src="/stills/portrait.webp" alt="" width={828} height={1035} sizes="110vw" data-still-img />
+            <Image className="still-img still-figure" src={stills.portrait} alt="" width={828} height={1035} sizes="110vw" data-still-img />
           </div>
           <h2 id="dev-title" className="sr-only">
             {t.footer.name}

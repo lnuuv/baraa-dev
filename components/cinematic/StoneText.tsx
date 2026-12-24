@@ -2,6 +2,7 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import type { Copy } from "@/content/copy";
 import type { StoneId } from "@/lib/cinematic/stones";
+import { stills } from "@/lib/stills";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -65,7 +66,7 @@ export default function StoneText({ t }: { t: Copy }) {
             {t.design.text} <span className="film-only">{t.design.live}</span>
           </p>
           <div className="beat-still still-hall" aria-hidden="true" data-still>
-            <Image className="still-img" src="/stills/corridor.webp" alt="" width={1600} height={900} sizes="(min-width: 900px) 62vw, 112vw" data-still-img />
+            <Image className="still-img" src={stills.corridor} alt="" width={1600} height={900} sizes="(min-width: 900px) 62vw, 112vw" data-still-img />
           </div>
         </Stone>
       </section>

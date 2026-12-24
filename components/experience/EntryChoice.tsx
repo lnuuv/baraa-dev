@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Brand from "@/components/ui/Brand";
 import type { Copy } from "@/content/copy";
 import { canDraw, failFilm } from "@/lib/cinematic/fail";
+import { stills } from "@/lib/stills";
 import { chooseView, isChoosing, type View } from "@/lib/view";
 
 /** How long the chosen window takes to open before the page takes over (see .entry in globals.css). */
@@ -58,8 +59,8 @@ export default function EntryChoice({ t }: { t: Copy }) {
   };
 
   const doors = [
-    { view: "film", tag: "3D", image: "/stills/corridor.webp", copy: e.film },
-    { view: "simple", tag: "2D", image: "/stills/city.webp", copy: e.simple },
+    { view: "film", tag: "3D", image: stills.corridor, copy: e.film },
+    { view: "simple", tag: "2D", image: stills.city, copy: e.simple },
   ] as const;
 
   return (
