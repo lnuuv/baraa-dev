@@ -1,37 +1,49 @@
-"""The wall at the end of the corridor: how it cracks, and how it falls.
+"""The wall at the end of the corridor: how it is built, where it cracks, and into what its middle breaks.
 
-Run with Blender (no window):
-    blender -b --factory-startup -P scripts/film/wall.py -- public/models/wall.bin
+    python scripts/film/wall.py public/models/wall.json
 
-The wall is cut into uneven stones (Voronoi cells, small around the point where it gives way, large
-towards the edges). The cracks run along the joints one after another, each from that point out to
-an edge; the site draws them as the visitor scrolls. Then Blender's rigid-body solver drops the
-stones: still partly held together, pushed from the corridor side, over backwards into the room. A
-few bricks and rubble stones stand behind the plaster and are what stays on the floor.
+It is built like a wall in Amman: courses of concrete block, and plaster on the side of the corridor.
+The plaster is cut into uneven shards, small along the cracks and large elsewhere. The cracks run along
+the shards' edges one after another, each with a few fine branches, and here and there a shard drops off
+and shows what is behind it. Then the middle bursts open towards the visitor: a hole with a ragged edge,
+nothing round about it. Seven of the pieces are large (the services are written on them, see
+lib/cinematic/stones.ts), the rest are chips and lumps of every size. What lies outside the hole stands.
 
-File: uint32 length of the JSON, the JSON (padded to 4 bytes), then int16 frames[piece][frame][7]
-(position x y z in 1/2000 m, quaternion x y z w in 1/32767). Coordinates are the site's: x away from
-the corridor, y up, z along the wall; the origin is the middle of the wall's foot.
+How the pieces fly is worked out in the browser (components/cinematic/canvas/scenes/wallMotion.ts).
+Coordinates: [z, y] on the wall in metres, seen from the corridor (z to the right, y up); the origin is
+the middle of the wall's foot.
 """
-import bpy, sys, json, math, struct, random, heapq
-from mathutils import Vector
+import sys, json, math, random, heapq, os
 
-out = sys.argv[sys.argv.index("--") + 1]
-W, H, T = 6.0, 4.5, 0.24
-FPS, SECONDS = 24, 3.8
-HIT = (0.15, 1.55)
+out = sys.argv[-1]
+W, H = 6.0, 4.5
+SKIN, DEEP = 0.022, 0.15  # plaster, block
+COURSES, LONG = 22, 0.4
+HIT = (0.12, 1.75)
 rnd = random.Random(20)
+dist = math.dist
 
-# ------------------------------------------------------------------ the cut
+# ------------------------------------------------------------------ the cracks, roughly: direction (degrees), start, duration, width
+RUNS = [
+    (64, 0.03, 0.08, 1.0), (247, 0.045, 0.07, 1.0),
+    (163, 0.17, 0.08, 0.85), (341, 0.19, 0.07, 0.8),
+    (112, 0.31, 0.06, 0.75), (22, 0.33, 0.06, 0.7), (290, 0.35, 0.05, 0.7),
+]
+def off_run(p):
+    v = (p[0] - HIT[0], p[1] - HIT[1])
+    best = math.hypot(*v)
+    for deg, *_ in RUNS:
+        d = (math.cos(math.radians(deg)), math.sin(math.radians(deg)))
+        if v[0] * d[0] + v[1] * d[1] > 0: best = min(best, abs(v[0] * d[1] - v[1] * d[0]))
+    return best
+
+# ------------------------------------------------------------------ the plaster, cut into shards
 seeds = []
-N = 170
-for i in range(N * 2):
-    k = ((i + 0.5) / N) ** 0.66
-    a = i * 2.39996 + rnd.uniform(-0.55, 0.55)
-    r = 0.12 + k * 3.7
-    p = (HIT[0] + math.cos(a) * r + rnd.uniform(-0.16, 0.16), HIT[1] + math.sin(a) * r + rnd.uniform(-0.16, 0.16))
-    if abs(p[0]) < W / 2 - 0.05 and 0.05 < p[1] < H - 0.05 and all(math.hypot(p[0] - q[0], p[1] - q[1]) > 0.12 + 0.2 * k for q in seeds):
-        seeds.append(p)
+for _ in range(9000):
+    p = (rnd.uniform(-W / 2 + 0.04, W / 2 - 0.04), rnd.uniform(0.04, H - 0.04))
+    k = min(1, off_run(p) / 0.8)
+    need = (0.13 + 0.36 * k * k * (3 - 2 * k)) * rnd.uniform(0.75, 1.3)
+    if all(dist(p, q) > need for q in seeds): seeds.append(p)
 
 def clip(poly, a, b):
     mx, my, nx, ny = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, b[0] - a[0], b[1] - a[1]
@@ -49,14 +61,13 @@ def clip(poly, a, b):
 cells = []
 for s in seeds:
     poly = [(-W / 2, 0), (W / 2, 0), (W / 2, H), (-W / 2, H)]
-    for o in seeds:
-        if o is not s and math.hypot(o[0] - s[0], o[1] - s[1]) < 3.2: poly = clip(poly, s, o)
-    # joints too short to see only make slivers
-    poly = [p for i, p in enumerate(poly) if math.hypot(p[0] - poly[i - 1][0], p[1] - poly[i - 1][1]) > 0.004]
+    for o in sorted(seeds, key=lambda o: dist(o, s))[1:60]:
+        poly = clip(poly, s, o)
+    poly = [p for i, p in enumerate(poly) if dist(p, poly[i - 1]) > 0.004]
     if len(poly) > 2: cells.append(poly)
 
-# ------------------------------------------------------------------ the cracks
 key = lambda p: (round(p[0] / 0.012), round(p[1] / 0.012))
+edge = lambda a, b: (min(a, b), max(a, b))
 where, graph = {}, {}
 for poly in cells:
     for i, p in enumerate(poly):
@@ -66,176 +77,226 @@ for poly in cells:
         rim = any(abs(abs(p[0]) - W / 2) < 1e-6 and abs(p[0] - q[0]) < 1e-6 or abs(p[1] - e) < 1e-6 and abs(q[1] - e) < 1e-6 for e in (0, H))
         if a != b and not rim:
             graph.setdefault(a, set()).add(b); graph.setdefault(b, set()).add(a)
-start = min(graph, key=lambda n: math.hypot(where[n][0] - HIT[0], where[n][1] - HIT[1]))
-# the way each crack takes (degrees), when it starts, and how long it needs to run
-RUNS = [(62, 0.03, 0.09), (205, 0.14, 0.08), (338, 0.24, 0.08), (118, 0.33, 0.07), (268, 0.40, 0.05), (18, 0.44, 0.05), (160, 0.47, 0.04)]
-ALL = 0.5
-crack = {}
-used = set()
-for deg, t0, dt in RUNS:
+
+# ------------------------------------------------------------------ the cracks, exactly: along the edges of the shards
+crack = {}  # edge -> {end: when it opens there}, width
+def run_from(start, deg, t0, dt, width, reach=None):
+    """A crack from `start` in one direction, to the rim of the wall or `reach` metres far."""
     d = (math.cos(math.radians(deg)), math.sin(math.radians(deg)))
-    far = (HIT[0] + d[0] * 6, HIT[1] + d[1] * 6)
-    dist, prev, heap = {start: 0}, {}, [(0, start)]
-    goal = None
+    o = where[start]
+    cost, prev, heap, goal = {start: 0}, {}, [(0, start)], None
     while heap:
         c, n = heapq.heappop(heap)
-        if c > dist[n]: continue
+        if c > cost[n]: continue
         x, y = where[n]
-        if abs(abs(x) - W / 2) < 0.01 or y < 0.01 or y > H - 0.01:
+        if abs(abs(x) - W / 2) < 0.01 or y < 0.01 or y > H - 0.01 or (reach and dist(o, (x, y)) > reach):
             goal = n; break
         for m in graph[n]:
-            e = (where[m][0] - x, where[m][1] - y)
-            ln = math.hypot(*e) or 1e-6
-            v = (where[m][0] - HIT[0], where[m][1] - HIT[1])
+            ln = dist(where[m], (x, y)) or 1e-6
+            v = (where[m][0] - o[0], where[m][1] - o[1])
             off = abs(v[0] * d[1] - v[1] * d[0]) + max(0, -(v[0] * d[0] + v[1] * d[1])) * 3
-            w = ln * (1 + 1.6 * off + 0.9 * rnd.random() + (3 if (min(n, m), max(n, m)) in used else 0))
-            if c + w < dist.get(m, 1e9):
-                dist[m] = c + w; prev[m] = n; heapq.heappush(heap, (c + w, m))
+            w = ln * (1 + 1.6 * off + 0.9 * rnd.random() + (3 if edge(n, m) in crack else 0))
+            if c + w < cost.get(m, 1e9):
+                cost[m] = c + w; prev[m] = n; heapq.heappush(heap, (c + w, m))
+    if goal is None: return []
     path = [goal]
     while path[-1] in prev: path.append(prev[path[-1]])
     path.reverse()
-    total = sum(math.dist(where[a], where[b]) for a, b in zip(path, path[1:]))
+    total = sum(dist(where[a], where[b]) for a, b in zip(path, path[1:])) or 1
     run = 0
+    # a crack jumps: fast, then a pause, then fast again
+    f = lambda s: t0 + dt * (s / total + 0.09 * math.sin(s / total * 9.4))
     for a, b in zip(path, path[1:]):
-        ln = math.dist(where[a], where[b])
-        # a crack jumps: fast, then a pause, then fast again
-        f = lambda s: t0 + dt * (s / total + 0.09 * math.sin(s / total * 9.4))
-        e = (min(a, b), max(a, b))
-        if e not in used:
-            ta, tb = f(run), f(run + ln)
-            crack[e] = {a: ta, b: tb}; used.add(e)
+        ln = dist(where[a], where[b])
+        if edge(a, b) not in crack:
+            thin = 1 - (0.45 if reach is None else 0.85) * (run + ln / 2) / total
+            crack[edge(a, b)] = ({a: f(run), b: f(run + ln)}, width * thin)
         run += ln
-for a in graph:
-    for b in graph[a]:
-        e = (min(a, b), max(a, b))
-        if e not in crack:
-            near = min(math.hypot(where[n][0] - HIT[0], where[n][1] - HIT[1]) for n in e)
-            t = 0.30 + 0.17 * min(1, near / 3.4) + rnd.uniform(-0.03, 0.03)
-            if rnd.random() < 0.35: t = ALL
-            crack[e] = {a: t, b: t + rnd.uniform(0.0, 0.02)}
+    return [(n, crack[edge(a, n)][0][n]) for a, n in zip(path, path[1:]) if n in crack[edge(a, n)][0]]
 
-pieces = []
+start = min(graph, key=lambda n: dist(where[n], HIT))
+for deg, t0, dt, width in RUNS:
+    path = run_from(start, deg, t0, dt, width)
+    for n, t in rnd.sample(path[1:-1], min(len(path) - 2, 4)):
+        run_from(n, deg + rnd.choice([-1, 1]) * rnd.uniform(38, 80), t + 0.015, 0.05, 0.4 * width, rnd.uniform(0.35, 0.95))
+
+# ------------------------------------------------------------------ the hole, and the seven large pieces of it
+rnd = random.Random(8)
+MID = (0.04, 1.93)
+def in_hole(p):
+    """The middle that breaks out. Its edge follows the shards', so this only says roughly where."""
+    x, y = p[0] - MID[0], p[1] - MID[1]
+    a = math.atan2(y, x)
+    r = 1 + 0.1 * math.sin(2 * a + 0.6) + 0.09 * math.sin(3 * a + 2.1) + 0.07 * math.sin(5 * a + 4) + 0.05 * math.sin(9 * a)
+    return math.hypot(x / 1.66, y / 1.3) < r
+
+def hull(pts):
+    pts = sorted(set(pts))
+    def half(ps):
+        h = []
+        for p in ps:
+            while len(h) > 1 and (h[-1][0] - h[-2][0]) * (p[1] - h[-2][1]) - (h[-1][1] - h[-2][1]) * (p[0] - h[-2][0]) <= 0: h.pop()
+            h.append(p)
+        return h[:-1]
+    return half(pts) + half(pts[::-1])
+
+# (in the order of STONES in lib/cinematic/stones.ts: round the hole, with the one in the middle fifth)
+PLACES = [(-0.5, 0.68), (0.52, 0.67), (1.03, -0.01), (0.52, -0.69), (0.0, 0.0), (-0.5, -0.69), (-1.03, 0.0)]
+SIZE = (0.96, 0.62)
+def stone(cx, cy):
+    """An uneven slab: four corners, each pulled about and most of them knocked off; no two sides parallel."""
+    pts = []
+    for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        x, y = sx * SIZE[0] / 2 * rnd.uniform(0.94, 1.06), sy * SIZE[1] / 2 * rnd.uniform(0.9, 1.08)
+        a, b = rnd.uniform(0.06, 0.46), rnd.uniform(0.06, 0.4)
+        pts += [(cx + x - sx * a * SIZE[0] / 2 * 1.2, cy + y), (cx + x, cy + y - sy * b * SIZE[1])]
+    return hull(pts)
+stones = [stone(MID[0] + x + rnd.uniform(-0.01, 0.01), MID[1] + y + rnd.uniform(-0.01, 0.01)) for x, y in PLACES]
+
+# a shard is a list of corners, each with the crack along the edge that starts there: [when at this end, when at the other, width]
+NONE = (9, 9, 0)
+def cut(shard, a, b):
+    """Cuts a shard along the line a → b: what is left of it (inside a stone), what is right of it."""
+    side = lambda p: (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+    ins, outs = [], []
+    n = len(shard)
+    for i, (p, c) in enumerate(shard):
+        q = shard[(i + 1) % n][0]
+        sp, sq = side(p), side(q)
+        here, there = (ins, outs) if sp >= 0 else (outs, ins)
+        if sp * sq < 0:
+            t = sp / (sp - sq)
+            m = (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
+            tm = c[0] + (c[1] - c[0]) * t
+            here.append((p, (c[0], tm, c[2])))
+            here.append((m, NONE))  # along the cut
+            there.append((m, (tm, c[1], c[2])))
+        else:
+            here.append((p, c))
+    tidy = lambda s: [e for i, e in enumerate(s) if dist(e[0], s[(i + 1) % len(s)][0]) > 0.003]
+    return tidy(ins), tidy(outs)
+
+area = lambda poly: abs(sum(poly[k][0] * poly[(k + 1) % len(poly)][1] - poly[(k + 1) % len(poly)][0] * poly[k][1] for k in range(len(poly)))) / 2
+centre = lambda poly: (sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly))
+flat = lambda s: [p for p, _ in s]
+
+pieces = []  # (shard, number of the stone it belongs to or None)
 for poly in cells:
-    joints = []
-    for i, p in enumerate(poly):
-        a, b = key(p), key(poly[(i + 1) % len(poly)])
-        c = crack.get((min(a, b), max(a, b)))
-        joints.append([round(c[a], 4), round(c[b], 4)] if c else [9, 9])
-    pieces.append(dict(kind=0, poly=poly, crack=joints, x=0.0, t=T, keep=0))
+    todo = [[(p, (lambda c, a, b: (c[0][a], c[0][b], c[1]) if c and a in c[0] and b in c[0] else NONE)(crack.get(edge(key(p), key(poly[(i + 1) % len(poly)]))), key(p), key(poly[(i + 1) % len(poly)]))) for i, p in enumerate(poly)]]
+    for k, st in enumerate(stones):
+        rest = []
+        for s in todo:
+            inside, cuts = s, []
+            for i, a in enumerate(st):
+                inside, off = cut(inside, a, st[(i + 1) % len(st)])
+                if len(off) > 2 and area(flat(off)) > 2e-5: cuts.append(off)
+                if len(inside) < 3: break
+            if len(inside) > 2 and area(flat(inside)) > 2e-5:
+                pieces.append((inside, k))
+                rest += cuts
+            else: rest.append(s)  # (it does not reach into this stone)
+        todo = rest
+    pieces += [(s, None) for s in todo]
 
-# what will be left lying: bricks and broken stones, standing hidden behind the plaster
-def lump(cx, cy, r, n):
-    a0 = rnd.random() * 6
-    return [(cx + math.cos(a0 + i / n * math.tau) * r * rnd.uniform(0.75, 1.15), cy + math.sin(a0 + i / n * math.tau) * r * rnd.uniform(0.65, 1.0)) for i in range(n)]
-for i in range(9):
-    cx, cy = rnd.uniform(-2.3, 2.3), rnd.uniform(0.3, 2.6)
-    w, h = (0.23, 0.105) if i % 3 else (0.125, 0.105)
-    pieces.append(dict(kind=1, poly=[(cx - w / 2, cy - h / 2), (cx + w / 2, cy - h / 2), (cx + w / 2, cy + h / 2), (cx - w / 2, cy + h / 2)], crack=[[9, 9]] * 4, x=T + 0.03, t=0.07, keep=1))
-for i in range(12):
-    r = rnd.choice([0.05, 0.07, 0.09, 0.12, 0.17])
-    pieces.append(dict(kind=2, poly=lump(rnd.uniform(-2.5, 2.5), rnd.uniform(0.3, 3.0), r, 7), crack=[[9, 9]] * 7, x=T + 0.14, t=r * 1.3, keep=1))
+# ------------------------------------------------------------------ bodies: the stones, then every other piece of the middle by itself
+bodies = [dict(c=centre(st), t=round(rnd.uniform(0.19, 0.25), 3)) for st in stones]
+shards = []
+for s, k in pieces:
+    poly = flat(s)
+    m = centre(poly)
+    on = k if k is not None else -1
+    if k is None and in_hole(m):
+        # (never thicker than it is wide)
+        on = len(bodies)
+        bodies.append(dict(c=m, t=round(min(0.17, max(0.02, math.sqrt(area(poly)) * rnd.uniform(0.6, 1.1))), 3)))
+    shards.append(dict(poly=poly, crack=[c for _, c in s], on=on, drop=0, c=m))
 
-# ------------------------------------------------------------------ the fall (Blender: X away, Y = -z, Z up)
-bpy.ops.wm.read_factory_settings(use_empty=True)
-sc = bpy.context.scene
-sc.render.fps = FPS
-bpy.ops.rigidbody.world_add()
-rw = sc.rigidbody_world
-rw.substeps_per_frame = 12
-rw.solver_iterations = 16
-frames = int(FPS * SECONDS) + 1
-rw.point_cache.frame_start, rw.point_cache.frame_end = 1, frames + 1
-sc.frame_start, sc.frame_end = 1, frames + 1
-coll = bpy.data.collections.new("wall"); sc.collection.children.link(coll); rw.collection = coll
-rw.constraints = bpy.data.collections.new("bonds"); sc.collection.children.link(rw.constraints)
+# where two bodies meet, the plaster breaks when the wall bursts, if it has not cracked there before
+def touches(a, b, c, d):
+    """Do the edges a–b and c–d lie along each other?"""
+    ln = dist(a, b)
+    if ln < 1e-4: return False
+    u = ((b[0] - a[0]) / ln, (b[1] - a[1]) / ln)
+    off = lambda p: abs((p[0] - a[0]) * u[1] - (p[1] - a[1]) * u[0])
+    if off(c) > 0.004 or off(d) > 0.004: return False
+    s, e = sorted(((c[0] - a[0]) * u[0] + (c[1] - a[1]) * u[1], (d[0] - a[0]) * u[0] + (d[1] - a[1]) * u[1]))
+    return min(ln, e) - max(0, s) > 0.003
+grid = {}
+G = 0.25
+boxes = []
+for i, s in enumerate(shards):
+    xs, ys = [p[0] for p in s["poly"]], [p[1] for p in s["poly"]]
+    boxes.append((min(xs) - 0.005, max(xs) + 0.005, min(ys) - 0.005, max(ys) + 0.005))
+    for gx in range(int(boxes[i][0] // G), int(boxes[i][1] // G) + 1):
+        for gy in range(int(boxes[i][2] // G), int(boxes[i][3] // G) + 1): grid.setdefault((gx, gy), set()).add(i)
+for i, s in enumerate(shards):
+    near = set().union(*(grid[(gx, gy)] for gx in range(int(boxes[i][0] // G), int(boxes[i][1] // G) + 1) for gy in range(int(boxes[i][2] // G), int(boxes[i][3] // G) + 1))) - {i}
+    n = len(s["poly"])
+    s["out"] = [0] * n  # 1: this edge is a side of the body, somebody will see it
+    for k in range(n):
+        a, b = s["poly"][k], s["poly"][(k + 1) % n]
+        others = {shards[j]["on"] for j in near if any(touches(a, b, shards[j]["poly"][m], shards[j]["poly"][(m + 1) % len(shards[j]["poly"])]) for m in range(len(shards[j]["poly"])))}
+        if others - {s["on"]}:
+            s["out"][k] = 1
+            if s["crack"][k][2] < 0.35: s["crack"][k] = (min(0.497, s["crack"][k][0]), min(0.497, s["crack"][k][1]), 0.35 + 0.5 * rnd.random())
 
-def solid(name, centre, verts, faces, kind="ACTIVE", mass=1.0, shape="CONVEX_HULL"):
-    me = bpy.data.meshes.new(name); me.from_pydata([Vector(v) - Vector(centre) for v in verts], [], faces)
-    ob = bpy.data.objects.new(name, me); ob.location = centre
-    coll.objects.link(ob)
-    rb = ob.rigid_body
-    if rb is None:
-        bpy.context.view_layer.objects.active = ob
-        with bpy.context.temp_override(object=ob): bpy.ops.rigidbody.object_add()
-        rb = ob.rigid_body
-    rb.type = kind; rb.collision_shape = shape
-    if kind == "ACTIVE": rb.mass = mass
-    rb.friction, rb.restitution = 0.75, 0.04
-    rb.use_margin, rb.collision_margin = True, 0.002
-    rb.linear_damping, rb.angular_damping = 0.03, 0.12
-    return ob
+# ------------------------------------------------------------------ the masonry that stays, with ragged ends at the hole
+hc = H / COURSES
+blocks = []
+for row in range(COURSES):
+    x = -W / 2 - (LONG / 2 if row % 2 else 0)
+    y0 = row * hc
+    while x < W / 2 - 1e-6:
+        a, b = max(-W / 2, x), min(W / 2, x + LONG)
+        x += LONG
+        ends = [in_hole((a, y0 + hc / 2)), in_hole((b, y0 + hc / 2))]
+        if all(ends): continue
+        poly, broken = [(a, y0), (b, y0), (b, y0 + hc), (a, y0 + hc)], [0, 0, 0, 0]
+        if any(ends):
+            # a block at the edge breaks somewhere, or hangs on whole, or has come out with the rest
+            f = rnd.uniform(0.25, 0.95)
+            if f < 0.33: continue
+            if f < 0.8:
+                lean = rnd.uniform(-0.07, 0.07)
+                m = b - f * (b - a) if ends[0] else a + f * (b - a)
+                poly = [(m, y0), (b, y0), (b, y0 + hc), (m + lean, y0 + hc)] if ends[0] else [(a, y0), (m, y0), (m + lean, y0 + hc), (a, y0 + hc)]
+                broken = [0, 0, 0, 1] if ends[0] else [0, 1, 0, 0]
+        blocks.append(dict(poly=poly, cut=broken))
 
-box = lambda a, b: ([(a[0], a[1], a[2]), (b[0], a[1], a[2]), (b[0], b[1], a[2]), (a[0], b[1], a[2]), (a[0], a[1], b[2]), (b[0], a[1], b[2]), (b[0], b[1], b[2]), (a[0], b[1], b[2])],
-                    [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
-for n, a, b in [("floor", (-6, -9, -1), (16, 9, 0)), ("jamb1", (-0.2, 3.03, 0), (0.3, 4, 5)), ("jamb2", (-0.2, -4, 0), (0.3, -3.03, 5))]:
-    v, f = box(a, b)
-    solid(n, [(p + q) / 2 for p, q in zip(a, b)], v, f, "PASSIVE", shape="BOX")
-# what topples it: a shove against the upper half, that stops again
-v, f = box((-0.5, -2.7, 1.7), (-0.012, 2.7, 4.3))
-push = solid("push", (-0.25, 0, 3.0), v, f, "PASSIVE", shape="BOX")
-push.rigid_body.kinematic = True
-for fr, x in [(1, -0.25), (3, -0.25), (15, 0.55), (22, 0.72), (frames, 0.72)]:
-    push.location.x = x; push.keyframe_insert("location", index=0, frame=fr)
+# lumps of every size that stood behind the plaster and come out with it: [z, y, radius]
+lumps = []
+while len(lumps) < 84:
+    p = (MID[0] + rnd.uniform(-1.6, 1.6), MID[1] + rnd.uniform(-1.3, 1.3))
+    if in_hole(p): lumps.append([round(p[0], 3), round(p[1], 3), rnd.choice([0.012, 0.016, 0.02, 0.026, 0.034, 0.045, 0.06, 0.08])])
 
-obs = []
-for i, p in enumerate(pieces):
-    c2 = (sum(q[0] for q in p["poly"]) / len(p["poly"]), sum(q[1] for q in p["poly"]) / len(p["poly"]))
-    p["c"] = [round(p["x"] + p["t"] / 2, 4), round(c2[1], 4), round(c2[0], 4)]
-    n = len(p["poly"])
-    s = 0.985 if p["kind"] == 0 else 1
-    ring = [(c2[0] + (q[0] - c2[0]) * s, c2[1] + (q[1] - c2[1]) * s) for q in p["poly"]]
-    vs = [(p["x"], -u, v + 0.002) for u, v in ring] + [(p["x"] + p["t"], -u, v + 0.002) for u, v in ring]
-    fs = [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(k, n + k, n + (k + 1) % n, (k + 1) % n) for k in range(n)]
-    area = abs(sum(p["poly"][k][0] * p["poly"][(k + 1) % n][1] - p["poly"][(k + 1) % n][0] * p["poly"][k][1] for k in range(n))) / 2
-    obs.append(solid(f"p{i}", (p["c"][0], -p["c"][2], p["c"][1] + 0.002), vs, fs, mass=max(0.4, area * p["t"] * 1900)))
+# ------------------------------------------------------------------ the shards that drop off beforehand
+# small ones beside an open crack, each a moment after it has passed (not off the stones: they are written on,
+# and not where the blocks have gone, too: one would look through the wall before it breaks)
+def backed(s):
+    if s["on"] >= 0: return True
+    whole = [(b["poly"][0][0], b["poly"][1][0], b["poly"][0][1], b["poly"][2][1]) for b in blocks if not any(b["cut"])]
+    return all(any(a - 1e-6 <= x <= c + 1e-6 and d - 1e-6 <= y <= e + 1e-6 for a, c, d, e in whole) for x, y in [s["c"]] + s["poly"])
+loose = [s for s in shards if 0.004 < area(s["poly"]) < 0.05 and s["c"][1] > 0.5 and not 0 <= s["on"] < len(stones) and backed(s) and any(j[2] > 0.45 and j[1] < 0.49 for j in s["crack"])]
+rnd.shuffle(loose)
+taken = []
+for s in loose:
+    if len(taken) >= 15: break
+    # (in small groups: where one has gone its neighbour follows)
+    near = min((dist(s["c"], q["c"]) for q in taken), default=9)
+    if not (near < 0.24 or near > 0.8): continue
+    s["drop"] = round(min(0.47, max(j[1] for j in s["crack"] if j[2] > 0 and j[1] < 0.49) + rnd.uniform(0.03, 0.13)), 4)
+    taken.append(s)
 
-# neighbours stay bonded until the fall tears them apart, so it comes down in slabs that break up
-ends = {}
-for i, poly in enumerate(cells):
-    for k, p in enumerate(poly):
-        a, b = key(p), key(poly[(k + 1) % len(poly)])
-        ends.setdefault((min(a, b), max(a, b)), []).append(i)
-bonds = 0
-for e, two in ends.items():
-    if len(two) != 2 or rnd.random() < 0.28: continue
-    ln = math.dist(where[e[0]], where[e[1]])
-    em = bpy.data.objects.new("b", None)
-    m = [(where[e[0]][k] + where[e[1]][k]) / 2 for k in (0, 1)]
-    em.location = (T / 2, -m[0], m[1])
-    sc.collection.objects.link(em)
-    rw.constraints.objects.link(em)
-    if em.rigid_body_constraint is None:
-        with bpy.context.temp_override(object=em, active_object=em): bpy.ops.rigidbody.constraint_add(type="FIXED")
-    c = em.rigid_body_constraint
-    c.type = "FIXED"; c.object1, c.object2 = obs[two[0]], obs[two[1]]
-    c.use_breaking, c.breaking_threshold = True, 5 + 34 * ln * rnd.uniform(0.4, 1.3)
-    c.disable_collisions = False
-    bonds += 1
-
-data = [[] for _ in pieces]
-for fr in range(1, frames + 1):
-    sc.frame_set(fr)
-    dg = bpy.context.evaluated_depsgraph_get()
-    for i, ob in enumerate(obs):
-        loc, q, _ = ob.evaluated_get(dg).matrix_world.decompose()
-        q = (q.x, q.z, -q.y, q.w)
-        if data[i] and sum(a * b for a, b in zip(q, data[i][-1][3:])) < 0: q = tuple(-a for a in q)
-        data[i].append((loc.x, loc.z - 0.002, -loc.y, *q))
-
-moved = [max(0, d[-1][0] - p["c"][0]) for d, p in zip(data, pieces)]
-up = [d[-1][1] for d in data]
-print("pieces", len(pieces), "cells", len(cells), "bonds", bonds, "frames", frames)
-print("fell to x mean %.2f max %.2f | back (x<0): %d | still above 0.7 m: %d | speed at the end %.3f" % (sum(moved) / len(moved), max(moved), sum(d[-1][0] < 0 for d in data), sum(u > 0.7 for u in up), max(math.dist(d[-1][:3], d[-4][:3]) for d in data) * FPS / 3))
-for p in pieces: p["poly"] = [[round(a, 4), round(b, 4)] for a, b in p["poly"]]
-head = json.dumps(dict(w=W, h=H, t=T, fps=FPS, frames=frames, hit=HIT, pieces=pieces), separators=(",", ":")).encode()
-head += b" " * (-len(head) % 4)
-clampi = lambda v: max(-32767, min(32767, int(round(v))))
-with open(out, "wb") as fh:
-    fh.write(struct.pack("<I", len(head))); fh.write(head)
-    for d in data:
-        for r in d: fh.write(struct.pack("<7h", *(clampi(v * 2000) for v in r[:3]), *(clampi(v * 32767) for v in r[3:])))
-import os
+r4 = lambda poly: [[round(a, 4), round(b, 4)] for a, b in poly]
+data = dict(
+    w=W, h=H, skin=SKIN, deep=DEEP, hit=HIT, stones=len(stones),
+    bodies=[dict(c=[round(v, 4) for v in b["c"]], t=b["t"]) for b in bodies],
+    lumps=lumps,
+    blocks=[dict(poly=r4(b["poly"]), cut=b["cut"]) for b in blocks],
+    shards=[dict(poly=r4(s["poly"]), crack=[[round(v, 4) for v in j] for j in s["crack"]], out=s["out"], on=s["on"], drop=s["drop"]) for s in shards],
+)
+with open(out, "w", newline="\n") as fh: json.dump(data, fh, separators=(",", ":"))
+hole = [s for s in shards if s["on"] >= 0]
+print("shards", len(shards), "bodies", len(bodies), "blocks", len(blocks), "drop", len(taken), "| wall %.3f m² of %.1f, hole %.2f m²" % (sum(area(s["poly"]) for s in shards), W * H, sum(area(s["poly"]) for s in hole)))
+print("hole z %.2f … %.2f, y %.2f … %.2f" % (min(p[0] for s in hole for p in s["poly"]), max(p[0] for s in hole for p in s["poly"]), min(p[1] for s in hole for p in s["poly"]), max(p[1] for s in hole for p in s["poly"])))
 print("wrote", out, os.path.getsize(out))
-# a side view of a few moments, as text: how far and how high it is
-for fr in (0, 8, 14, 20, 28, 40, frames - 1):
-    print(fr, " ".join("%.1f/%.1f" % (sum(data[i][fr][0] for i in b) / len(b), sum(data[i][fr][1] for i in b) / len(b)) for b in [[i for i, p in enumerate(pieces) if p["kind"] == 0 and lo <= p["c"][1] < lo + 1.1] for lo in (0, 1.1, 2.2, 3.3)]))

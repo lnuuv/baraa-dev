@@ -2,12 +2,9 @@
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { cameraTrack } from "@/lib/cinematic/camera";
+import { cameraTrack, lensFor } from "@/lib/cinematic/camera";
 import { pastDoor, viaDoor } from "@/lib/cinematic/doorway";
 import { world } from "@/lib/world";
-
-/** Screens narrower than this get a wider lens, so the subject still fits across. */
-const REF_ASPECT = 16 / 9;
 
 /**
  * The film camera. Its position, aim and lens are a pure function of the timeline time (so
@@ -46,18 +43,12 @@ export default function CameraRig({ arabic }: { arabic: boolean }) {
 
     const { width, height } = state.size;
     const aspect = width / Math.max(1, height);
-    let fov = s.fov;
-    if (aspect < REF_ASPECT) {
-      // keep most of the horizontal framing on narrow screens (fully would distort a wide shot)
-      const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(fov) / 2) * Math.pow(REF_ASPECT / aspect, 0.65 * s.wide));
-      fov = Math.min(80, THREE.MathUtils.radToDeg(half * 2));
-    }
-    cam.fov = fov;
+    cam.fov = lensFor(s.fov, s.wide, aspect);
     cam.aspect = aspect;
 
-    // lens shift makes room for text: sideways on landscape screens, upward on portrait ones
+    // lens shift makes room for text: mostly sideways on landscape screens, upward on portrait ones
     const landscape = aspect >= 1;
-    const sx = landscape ? s.shiftX * (arabic ? -1 : 1) : 0;
+    const sx = landscape ? (arabic ? s.shiftXArabic : s.shiftX) : s.shiftXUpright;
     const sy = landscape && s.shiftY > 0 ? s.shiftY * 0.25 : s.shiftY;
     if (Math.abs(sx) > 1e-4 || Math.abs(sy) > 1e-4) cam.setViewOffset(width, height, -sx * width, sy * height, width, height);
     else if (cam.view) cam.clearViewOffset();

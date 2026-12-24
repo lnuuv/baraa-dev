@@ -16,7 +16,8 @@ import { SplitText } from "gsap/SplitText";
 import { getLenis } from "@/lib/scroll";
 import { world } from "@/lib/world";
 import { cameraTrack } from "./camera";
-import { ANCHORS, BEATS, READ_UNITS, SHOTS } from "./shots";
+import { ANCHORS, BEATS, FALL_HOLD, READ_UNITS, SHOTS } from "./shots";
+import { STONES, stoneLabel } from "./stones";
 import { buildWallTrack, type WallTrack } from "./wall";
 
 interface ActiveFilm {
@@ -95,8 +96,8 @@ export function filmScene(reel: HTMLElement) {
 
   // the state the film starts from (also what a reload mid-film rebuilds from)
   Object.assign(world, {
-    time: 0, progress: 0, exposure: 1, lights: 0, p1: 0.4, p2: 0.4, p3: 0.4, cue1: 0, cue2: 0, cue3: 0, back: 0, reveal: 0, name: 0, spot: 0,
-    sand: 0, wall: 0, rubble: 0, hall: 0, reading: 0, read: 0, model: 0, exitLight: 0, exitDoor: 0, lane: 0, backDoor: 0,
+    time: 0, progress: 0, exposure: 1, lights: 0, dark: 0, p1: 0.4, p2: 0.4, p3: 0.4, cue1: 0, cue2: 0, cue3: 0, back: 0, reveal: 0, name: 0, spot: 0,
+    sand: 0, wall: 0, visit: 0, rubble: 0, hall: 0, reading: 0, read: 0, model: 0, exitLight: 0, exitDoor: 0, lane: 0, backDoor: 0,
   });
 
   const tl = gsap.timeline({ paused: true, defaults: { ease: "none" } });
@@ -108,15 +109,17 @@ export function filmScene(reel: HTMLElement) {
     tl.fromTo(world, { [prop]: from }, { [prop]: to, duration: Math.max(0.01, b - a), ease, immediateRender: false }, a);
 
   ramp("lights", 0, 1, L.ROOM_REVEAL + 0.6, L.CORRIDOR_ENTER, "power1.inOut");
+  ramp("dark", 0, 1, L.CORRIDOR_TURN - 0.8, L.CORRIDOR_ENTER);
+  ramp("dark", 1, 0, L.ROOM_ENTER - 1, L.ROOM_READ);
 
   // the far end: a wall washed with light, and somebody in front of it
   ramp("back", 0, 0.7, L.CORRIDOR_TURN - 0.6, L.CORRIDOR_ENTER);
   ramp("back", 0.7, 1, L.CORRIDOR_ENTER + 0.4, L.CHARACTER_GLIMPSE);
   ramp("back", 1, 0.7, L.CHARACTER_GLIMPSE + hold("CHARACTER_GLIMPSE"), L.CORRIDOR_WALK);
   ramp("back", 0.7, 0.45, L.CHARACTER_REVEAL - 1.6, L.CHARACTER_REVEAL + 0.2);
-  ramp("back", 0.45, 1, L.CHARACTER_SAND + hold("CHARACTER_SAND") * 0.6, L.WALL_BREAK);
+  ramp("back", 0.45, 0.62, L.CHARACTER_SAND + hold("CHARACTER_SAND") * 0.6, L.WALL_BREAK);
 
-  // before each window, inside the corridor, a warning light flashes while the camera walks up to it.
+  // before each window, inside the corridor, coloured light calls while the camera walks up to it.
   // It is out before the camera turns, and stays out
   const windows = [
     { n: 1, id: "MARJ", from: L.CORRIDOR_WALK + hold("CORRIDOR_WALK") },
@@ -147,12 +150,19 @@ export function filmScene(reel: HTMLElement) {
   ramp("spot", 1, 0, portraitEnd, portraitEnd + 0.9);
   ramp("sand", 0, 1, L.CHARACTER_SAND - 0.25, L.CHARACTER_SAND + hold("CHARACTER_SAND"), "none");
 
-  // the wall: one crack, another, a third … then it goes over
-  const fallEnd = L.WALL_BREAK + hold("WALL_BREAK");
-  ramp("wall", 0, 1, L.WALL_BREAK - 0.35, fallEnd, "none");
-  ramp("name", 1, 0, L.WALL_BREAK + hold("WALL_BREAK") * 0.5, L.WALL_BREAK + hold("WALL_BREAK") * 0.66);
-  ramp("rubble", 0, 1, fallEnd - 0.7, L.ROOM_ENTER - 0.5, "none");
-  ramp("hall", 0, 1, L.WALL_BREAK + hold("WALL_BREAK") * 0.45, L.ROOM_READ);
+  // the wall: one crack, another, a third … then its middle bursts open and hangs in the air
+  const burst = L.WALL_BREAK + 3.05;
+  const hang = L.WALL_BREAK + hold("WALL_BREAK");
+  ramp("wall", 0, 0.5, L.WALL_BREAK - 0.35, burst, "none");
+  ramp("wall", 0.5, 1, burst, hang, "none");
+  ramp("name", 1, 0, burst, burst + 0.9);
+  ramp("hall", 0, 0.5, burst - 0.3, hang);
+  // the stones are visited one after another; when the last has been read, everything comes down
+  const last = stoneLabel(STONES[STONES.length - 1].id);
+  const fall = L[last] + hold(last) + 0.35;
+  ramp("visit", 0, 1, hang, fall, "none");
+  ramp("rubble", 0, 1, fall, L.STONES_FALL + FALL_HOLD, "none");
+  ramp("hall", 0.5, 1, L.STONES_FALL, L.ROOM_READ);
 
   // the room: still while the writing is read, then the light finds the door
   ramp("reading", 0, 1, READ - 0.3, READ);
@@ -255,8 +265,11 @@ export function filmScene(reel: HTMLElement) {
     return Math.min(D, READ_END + (scroll - a - readPx) / unit);
   };
 
-  // the item about the 3D work lights the model on the plinth
-  const modelItem = () => wall?.items.find((i) => i.el.hasAttribute("data-wall-model")) ?? null;
+  // the steps from the empty plot to the open door light the model on the plinth
+  const modelItems = () => {
+    const lit = wall?.items.filter((i) => i.el.hasAttribute("data-wall-model")) ?? [];
+    return lit.length ? { from: lit[0].from, to: lit[lit.length - 1].to } : null;
+  };
   let lastOffset = NaN;
   const apply = (self: ScrollTrigger) => {
     const scroll = self.scroll() - self.start;
@@ -270,7 +283,7 @@ export function filmScene(reel: HTMLElement) {
       lastOffset = offset;
       column.style.transform = `translate3d(0, ${offset}px, 0)`;
     }
-    const m = modelItem();
+    const m = modelItems();
     if (m) {
       const edge = window.innerHeight * 0.35;
       const up = (local - (m.from - edge)) / edge;

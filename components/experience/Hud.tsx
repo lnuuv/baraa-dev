@@ -10,7 +10,7 @@ import { BEATS } from "@/lib/cinematic/shots";
 const FPS = 24;
 const pad = (n: number) => String(n).padStart(2, "0");
 /** The chapters written on the wall of the final room, between the film's last two beats. */
-const WALL = ["services", "design", "process", "about", "tools", "contact"] as const;
+const WALL = ["process", "about", "tools", "contact"] as const;
 
 /**
  * A camera-monitor overlay: the current chapter, a scroll-driven timecode and Amman's local time.

@@ -16,11 +16,13 @@ export const world = {
   exposure: 1,
   /** 0 → 1: the corridor's torches light one after another. */
   lights: 0,
+  /** 0 → 1: the light that comes from nowhere fades, until only the lamps are left (the corridor and its streets). */
+  dark: 0,
   /** Light level of each street outside a window (0 dark … 1 fully lit). */
   p1: 0.4,
   p2: 0.4,
   p3: 0.4,
-  /** 0 → 1: the warning light before each window. It flashes only while the camera walks up to it. */
+  /** 0 → 1: the coloured light that calls before each window. It runs only while the camera walks up to it. */
   cue1: 0,
   cue2: 0,
   cue3: 0,
@@ -34,9 +36,11 @@ export const world = {
   spot: 0,
   /** 0 → 1: he runs away like sand, from the feet upwards. */
   sand: 0,
-  /** 0 → 1: the wall cracks (first half, joint by joint) and falls over backwards (second half). */
+  /** 0 → 1: the wall cracks (first half, joint by joint) and its middle bursts open towards the visitor (second half). */
   wall: 0,
-  /** 0 → 1: the broken wall crumbles under its own dust; only a few stones stay. */
+  /** 0 → 1 while the camera visits the stones that hang in the air. */
+  visit: 0,
+  /** 0 → 1: everything that hangs in the air comes down. */
   rubble: 0,
   /** 0 → 1: the final room's light. */
   hall: 0,
@@ -44,7 +48,7 @@ export const world = {
   reading: 0,
   /** 0 → 1 along the writing on the wall. */
   read: 0,
-  /** 0 → 1: the 3D section of the writing is on screen (it lights the model on the plinth). */
+  /** 0 → 1: "from empty plot to open door" is on the wall (it lights the model on the plinth). */
   model: 0,
   /** 0 → 1: the light finds the exit door; then it swings open. */
   exitLight: 0,

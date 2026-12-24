@@ -9,7 +9,7 @@ import { world } from "@/lib/world";
 const vp = new THREE.Matrix4();
 
 /** One write per change: the layer's transform, visibility and whether it can be clicked. */
-function dress(el: HTMLElement, transform: string, opacity: number, live: boolean) {
+export function dress(el: HTMLElement, transform: string, opacity: number, live: boolean) {
   if (el.dataset.t !== transform) {
     el.dataset.t = transform;
     el.style.transform = transform;

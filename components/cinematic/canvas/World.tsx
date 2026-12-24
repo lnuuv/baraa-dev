@@ -43,8 +43,10 @@ const idle = (fn: () => void) => {
 };
 
 const STAGES = 4;
+/** The light that comes from nowhere: reflected surroundings and sky, and how much of it the corridor swallows. */
+const AMBIENT = { reflected: 0.55, sky: 0.22, fades: 0.62 } as const;
 /** Textures each stage needs; their programs are compiled in the background before it is built. */
-const RECIPES: RecipeId[][] = [["limestone", "oak", "plaster"], ["concrete", "ceiling", "screed"], ["paving", "plywood"], []];
+const RECIPES: RecipeId[][] = [["limestone", "oak", "plaster"], ["concrete", "ceiling", "screed", "paving"], ["plywood"], []];
 
 /**
  * The city and the studio are drawn only where they can be seen: at the opening, from the first steps
@@ -88,6 +90,7 @@ export default function World({ tier, arabic }: { tier: Tier; arabic: boolean })
   const [stage, setStage] = useState(0); // how much of the world is built
   const [shown, setShown] = useState(0); // how much of it is compiled and may be drawn
   const frames = useRef(0);
+  const ambient = useRef<THREE.HemisphereLight>(null);
   const parts = useRef<(THREE.Group | null)[]>([]);
   const L = cameraTrack().labels;
   // the material library and the reflected environment live as long as the canvas
@@ -96,7 +99,6 @@ export default function World({ tier, arabic }: { tier: Tier; arabic: boolean })
   useEffect(() => {
     const env = createEnvironment(gl);
     scene.environment = env.texture;
-    scene.environmentIntensity = 0.55;
     scene.background = null;
     return () => {
       scene.environment = null;
@@ -149,6 +151,8 @@ export default function World({ tier, arabic }: { tier: Tier; arabic: boolean })
   useFrame((state, delta) => {
     if (!world.paused) world.clock += Math.min(delta, 0.1);
     archUniforms.uTime.value = world.clock;
+    scene.environmentIntensity = AMBIENT.reflected * (1 - AMBIENT.fades * world.dark);
+    if (ambient.current) ambient.current.intensity = AMBIENT.sky * (1 - AMBIENT.fades * world.dark);
     updateLights();
     door.open = world.exitDoor > 0.001 && world.time < L.DOORWAY;
     gl.toneMappingExposure = world.exposure;
@@ -162,7 +166,7 @@ export default function World({ tier, arabic }: { tier: Tier; arabic: boolean })
   return (
     <>
       <CameraRig arabic={arabic} />
-      <hemisphereLight args={[new THREE.Color(0.42, 0.45, 0.6), new THREE.Color(0.22, 0.16, 0.11), 0.22]} />
+      <hemisphereLight ref={ambient} args={[new THREE.Color(0.42, 0.45, 0.6), new THREE.Color(0.22, 0.16, 0.11), AMBIENT.sky]} />
       <Side of="studio">
         <Sky />
       </Side>

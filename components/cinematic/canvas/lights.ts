@@ -1,6 +1,6 @@
 /**
  * Every architectural light in the world, by slot. Levels follow the film: the corridor's torches
- * lighting one after another, the warning light that flashes before each window, streets brightening
+ * lighting one after another, the lines of light that call before each window, streets brightening
  * as the camera turns to them, the room's wash rising up the wall. Colours are linear RGB.
  *
  * Only one street is ever in view, so the three streets and the garden lane share six slots.
@@ -9,34 +9,40 @@
  * 4000 K (1.0, 0.86, 0.72).
  */
 import { cameraTrack } from "@/lib/cinematic/camera";
-import { CORRIDOR, EXIT_DOOR, FIGURE, HALL, OPENINGS, STREET, WALL, ZONE } from "@/lib/cinematic/layout";
+import { CALLING, CORRIDOR, EXIT_DOOR, FIGURE, HALL, OPENINGS, STREET, WALL, ZONE } from "@/lib/cinematic/layout";
+import { WATCH } from "@/lib/cinematic/stones";
 import { world } from "@/lib/world";
-import { setLight, setLightLevel, setTorches, setTorchLevel, type ArchLight } from "./materials/arch";
+import { setCue, setLight, setLightLevel, setTorches, setTorchLevel, type ArchLight } from "./materials/arch";
 
 type RGB = [number, number, number];
-const FIRE: RGB = [1, 0.47, 0.17];
+const FIRE: RGB = [1, 0.52, 0.215];
 const W2700: RGB = [1, 0.62, 0.36];
 const W3000: RGB = [1, 0.72, 0.48];
 const W4000: RGB = [1, 0.86, 0.72];
 
-/** The colour of the warning light before each window: green, violet, red. */
+/** The colour that calls before each window: green, violet, red. */
 export const CUE: readonly RGB[] = [
-  [0.05, 1, 0.24],
-  [0.52, 0.12, 1],
-  [1, 0.05, 0.03],
+  [0.03, 0.85, 0.3],
+  [0.42, 0.1, 1],
+  [1, 0.045, 0.03],
 ];
 
 /**
- * The torches: iron brackets in pairs, one on each wall, wherever both walls are solid. `z` is the
- * flame; the last pair stands beside the developer and burns low until the light reaches him.
+ * The torches: iron brackets, few and far apart, now on one wall and now on the other, each alone in its
+ * pool of light with darkness before and behind it. Only the last place has two: they stand beside the
+ * developer and burn low until the light reaches him. `z` is the flame, `place` its number in TORCH_X.
  */
-const TORCH_X = [8.6, 14, 19.3, 31.6, 37.5, 43.3, 55.6, 61.5, 67.3, 80.2, 88.6];
-export const TORCH_Y = 2.42;
-export const TORCH_OUT = 0.34;
-export const TORCHES = TORCH_X.flatMap((x) => [
-  { x, z: CORRIDOR.z0 + TORCH_OUT, wall: -1 as 1 | -1 },
-  { x, z: CORRIDOR.z1 - TORCH_OUT, wall: 1 as 1 | -1 },
-]);
+const PLACES: readonly (readonly [x: number, walls: readonly (1 | -1)[]])[] = [
+  [14, [1]],
+  [37.5, [-1]],
+  [61.5, [1]],
+  [80.2, [-1]],
+  [88.6, [-1, 1]],
+];
+const TORCH_X = PLACES.map(([x]) => x);
+export const TORCH_Y = 2.36;
+export const TORCH_OUT = 0.42;
+export const TORCHES = PLACES.flatMap(([x, walls], place) => walls.map((wall) => ({ x, z: wall > 0 ? CORRIDOR.z1 - TORCH_OUT : CORRIDOR.z0 + TORCH_OUT, wall, place })));
 
 export const SLOT = {
   torch: 0,
@@ -44,10 +50,11 @@ export const SLOT = {
   fill: 2,
   room: 3, // 3, 4
   street: 5, // 5 … 10
-  warning: 11, // the flash before a window (only one window is ever approached)
+  niche: 11, // the wall opposite the window that is being approached
   hall: 12, // 12 … 16
   back: 17, // the light on the wall at the far end
   exit: 18,
+  stone: 19, // on the stone that is being read
 } as const;
 
 /** Moves a light authored in front of a featured building (facing the corridor) into the world. */
@@ -62,37 +69,44 @@ const D = ZONE.dairy;
 const A = ZONE.agency;
 const S = ZONE.site;
 
+/** A slot a street does not use. */
+const UNLIT: ArchLight = { pos: [0, 0, 0], color: [0, 0, 0], intensity: 0, range: 1, zone: 0 };
+
 /**
  * Lights of each street, x from the window's centre and z from the front of the featured building
- * (negative: out on the square), then of the garden lane.
+ * (negative: out on the forecourt), then of the garden lane.
  */
 const STREETS: ArchLight[][] = [
-  // Al-Ban Marj Al-Hamam: a shop full of warm light on a quiet square
+  // Al-Ban Marj Al-Hamam: warm light behind glass at the end of a dark street
   [
-    { pos: [-3.6, 3.6, 3.6], color: W3000, intensity: 95, range: 13, zone: D },
-    { pos: [3.6, 3.6, 3.6], color: W3000, intensity: 95, range: 13, zone: D },
-    { pos: [0, 4.0, -2.4], dir: [0, -1, -0.15], color: [1, 0.76, 0.48], intensity: 130, range: 14, outer: 74, inner: 30, zone: D },
-    { pos: [-8.6, 0.25, -3.4], dir: [0.14, 1, 0.62], color: W2700, intensity: 230, range: 20, outer: 46, inner: 12, zone: D },
-    { pos: [8.6, 0.25, -3.4], dir: [-0.14, 1, 0.62], color: W2700, intensity: 230, range: 20, outer: 46, inner: 12, zone: D },
-    { pos: [0, 9.5, -17], dir: [0, -1, 0.05], color: W2700, intensity: 520, range: 34, outer: 78, inner: 20, zone: D },
+    { pos: [-3.4, 3.5, 5.2], color: W2700, intensity: 46, range: 9, zone: D },
+    { pos: [3.4, 3.5, 5.2], color: W2700, intensity: 34, range: 8, zone: D },
+    // what falls out through the glass onto the steps, and no further
+    { pos: [-1.6, 3.9, -0.9], dir: [0, -1, -0.45], color: [1, 0.7, 0.42], intensity: 34, range: 8.5, outer: 62, inner: 14, zone: D },
+    // one low lamp grazes the stone at the side of the door; the rest of the house stays in the night
+    { pos: [-8.6, 0.25, -2.6], dir: [0.05, 1, 0.5], color: W2700, intensity: 34, range: 9, outer: 34, inner: 6, zone: D },
+    UNLIT,
+    UNLIT,
   ],
-  // AM Agency: a lit studio behind glass, violet and magenta washing the dark volume above it
+  // AM Agency: violet light behind glass, and hardly more than the outline of the house around it
   [
-    { pos: [-3.6, 3.5, 3.4], color: [0.94, 0.86, 1], intensity: 90, range: 13, zone: A },
-    { pos: [3.8, 3.5, 3.4], color: [0.94, 0.86, 1], intensity: 90, range: 13, zone: A },
-    { pos: [0, 3.9, -1.6], dir: [0, -1, -0.2], color: [0.62, 0.36, 1], intensity: 150, range: 14, outer: 74, inner: 30, zone: A },
-    { pos: [-9.4, 0.3, -7], dir: [0.42, 0.75, 1], color: [0.46, 0.28, 1], intensity: 620, range: 24, outer: 42, inner: 10, zone: A },
-    { pos: [9.4, 0.3, -7], dir: [-0.42, 0.75, 1], color: [1, 0.22, 0.66], intensity: 480, range: 24, outer: 42, inner: 10, zone: A },
-    { pos: [0, 9.5, -17], dir: [0, -1, 0.05], color: [0.86, 0.72, 1], intensity: 420, range: 34, outer: 78, inner: 20, zone: A },
+    { pos: [-3.8, 3.4, 4.6], color: [0.55, 0.32, 1], intensity: 26, range: 9, zone: A },
+    { pos: [4.6, 3.4, 4.6], color: [0.8, 0.34, 1], intensity: 20, range: 8, zone: A },
+    { pos: [0, 3.9, -1.2], dir: [0, -1, -0.4], color: [0.5, 0.26, 1], intensity: 34, range: 9, outer: 64, inner: 16, zone: A },
+    // two edges of colour on the dark boxes above
+    { pos: [-10.6, 0.3, -5], dir: [0.2, 1, 0.55], color: [0.4, 0.2, 1], intensity: 120, range: 17, outer: 26, inner: 5, zone: A },
+    { pos: [10.6, 0.3, -5], dir: [-0.2, 1, 0.5], color: [1, 0.16, 0.6], intensity: 80, range: 17, outer: 26, inner: 5, zone: A },
+    UNLIT,
   ],
-  // the construction site: warm work lights on fresh concrete, a red wash low on the scaffolding
+  // the building that is not there yet: the darkest of the three. One small lamp under the banner, an
+  // ember glowing somewhere deep between the columns, and the night on the edges of the rest
   [
-    { pos: [-0.5, 3.1, -4.6], dir: [0.8, 0.22, 1], color: [1, 0.78, 0.54], intensity: 420, range: 24, outer: 56, inner: 16, zone: S },
-    { pos: [9.4, 3.4, -4.4], dir: [-0.6, 0.24, 1], color: [1, 0.74, 0.48], intensity: 420, range: 24, outer: 52, inner: 14, zone: S },
-    { pos: [-5.4, 3.0, 2.0], color: [1, 0.72, 0.44], intensity: 80, range: 11, zone: S },
-    { pos: [5.0, 5.2, 4.2], color: [1, 0.62, 0.32], intensity: 120, range: 14, zone: S },
-    { pos: [-5.0, 0.3, -5.4], dir: [0.1, 0.9, 1], color: [1, 0.7, 0.42], intensity: 260, range: 20, outer: 58, inner: 14, zone: S },
-    { pos: [0, 9.5, -17], dir: [0, -1, 0.05], color: W2700, intensity: 460, range: 34, outer: 78, inner: 20, zone: S },
+    { pos: [4.5, 1.4, -5.4], dir: [0, 1, 1.05], color: [1, 0.72, 0.46], intensity: 60, range: 10, outer: 40, inner: 4, zone: S },
+    { pos: [-1.6, 2.4, 8.2], color: [1, 0.34, 0.1], intensity: 13, range: 11, zone: S },
+    { pos: [15, 15, -9], dir: [-0.75, -0.62, 0.9], color: [0.3, 0.42, 0.85], intensity: 150, range: 38, outer: 40, inner: 8, zone: S },
+    UNLIT,
+    UNLIT,
+    UNLIT,
   ],
 ];
 const STREET_X = [marj.x, agency.x, yours.x];
@@ -136,11 +150,12 @@ export const LIGHTS: Record<number, ArchLight> = {
   // two floor lamps would do it in the real place: here one soft source low before the wall
   [SLOT.back]: { pos: [WALL.x - 2.3, 0.35, 0], dir: [1, 0.72, 0], color: [1, 0.7, 0.42], intensity: 150, range: 9, outer: 74, inner: 16, zone: ZONE.corridor },
   [SLOT.exit]: { pos: [(EXIT_DOOR.x0 + EXIT_DOOR.x1) / 2, 6.6, 5.1], dir: [0, -1, 0.42], color: W3000, intensity: 190, range: 11, outer: 27, inner: 10, zone: ZONE.hall },
+  [SLOT.stone]: { pos: [WATCH[0] + 0.3, WATCH[1] + 1.5, WATCH[2] - 1.5], dir: [1, -0.3, 0.3], color: [1, 0.86, 0.68], intensity: 11, range: 11, outer: 15, inner: 3, zone: ZONE.corridor },
 };
-const WARNINGS: ArchLight[] = OPENINGS.map((o, i) => ({ pos: [o.x, 2.7, -1.5], color: CUE[i] as RGB, intensity: i === 0 ? 150 : 260, range: 15, zone: ZONE.corridor }));
-LIGHTS[SLOT.warning] = WARNINGS[0];
+const NICHES: ArchLight[] = OPENINGS.map((o) => ({ pos: [o.x, 3.9, 0.9], dir: [0, -0.62, 1], color: W2700, intensity: 13, range: 8, outer: 62, inner: 14, zone: ZONE.corridor }));
+LIGHTS[SLOT.niche] = NICHES[0];
 let shared = -1;
-let warned = 0;
+let bay = 0;
 
 function writeShared(index: number) {
   shared = index;
@@ -153,7 +168,7 @@ function writeShared(index: number) {
 /** Writes every light once. */
 export function initLights() {
   writeShared(0);
-  setTorches(TORCH_X, TORCH_Y + 0.2, CORRIDOR.z1 - TORCH_OUT - 0.12, 8.2, FIRE, 13.5);
+  setTorches(TORCH_X, TORCH_Y + 0.3, CORRIDOR.z1 - TORCH_OUT - 0.14, 9.5, FIRE, 13);
   for (const [slot, l] of Object.entries(LIGHTS)) setLight(Number(slot), l, 0);
 }
 
@@ -166,14 +181,20 @@ const smooth = (a: number, b: number, x: number) => {
 export const pulse = (offset = 0) => 0.5 - 0.5 * Math.cos((world.clock * 0.35 + offset) * Math.PI * 2);
 
 /**
- * The warning light: two short flashes, a pause, like the beacon on a service car. Two flashes in
- * any one second at most (the accepted limit is three). With ambient motion paused it is the scroll
- * that makes it flash.
+ * The call before a window: the arches towards it light one after the other and stay lit, the window's
+ * own frame answers with two flashes, and everything fades together into a breath of darkness. The
+ * whole corridor brightens once and the frame twice in a round: under three flashes in any second.
+ * With ambient motion paused it is the scroll that makes it run.
  */
-export function flash() {
-  const p = ((world.paused ? world.time * 1.15 : world.clock) % 1.35) / 1.35;
-  const blink = (at: number) => smooth(at, at + 0.03, p) * (1 - smooth(at + 0.12, at + 0.2, p));
-  return Math.max(blink(0.02), blink(0.32));
+const ROUND = 2.4; // seconds
+export const CALL = new Float32Array(4);
+function call(level: number) {
+  const t = world.paused ? (world.time * 1.3) % ROUND : world.clock % ROUND;
+  const out = 1 - smooth(1.45, 2.1, t);
+  for (let i = 0; i < 3; i++) CALL[i] = level * smooth(0.05 + i * 0.2, 0.2 + i * 0.2, t) * out;
+  const first = smooth(0.62, 0.72, t) * (1 - 0.8 * smooth(0.78, 0.98, t));
+  const second = smooth(1.08, 1.18, t);
+  CALL[3] = level * Math.max(first, second) * out;
 }
 
 /** How a torch burns right now: about ±10 %, never regular, never fast. */
@@ -192,33 +213,39 @@ export function updateLights() {
   if (street !== shared) writeShared(street);
 
   // the torches light from the studio end to the far end; those near the developer burn low until he
-  // is revealed, and all of them step back a little while a warning light is on
+  // is revealed, and all of them step back a little while a window calls
   const cues = [w.cue1, w.cue2, w.cue3];
   const calling = Math.max(...cues);
   const n = TORCH_X.length;
   TORCHES.forEach((t, i) => {
-    const at = (Math.floor(i / 2) / n) * 0.86;
+    const at = (t.place / n) * 0.86;
     const lit = smooth(at, at + 0.13, w.lights);
     let burn = lit;
     if (t.x > FIGURE.x - 6) burn *= 0.1 + 0.9 * w.reveal;
     else if (t.x > FIGURE.x - 14) burn *= 0.45 + 0.55 * w.reveal;
     FLAMES[i] = burn;
-    setTorchLevel(i >> 1, t.wall > 0, burn * flicker(i) * (1 - 0.4 * calling));
+    setTorchLevel(t.place, t.wall > 0, burn * flicker(i) * (1 - 0.35 * calling));
   });
   lv(SLOT.room, 1);
   lv(SLOT.room + 1, 1);
 
-  const which = cues.indexOf(calling);
-  if (calling > 0 && which !== warned) {
-    warned = which;
-    LIGHTS[SLOT.warning] = WARNINGS[which];
-    setLight(SLOT.warning, WARNINGS[which], 0);
+  const which = Math.max(0, cues.indexOf(calling));
+  call(calling);
+  setCue([...CALLING[which], OPENINGS[which].x], CUE[which] as RGB, CALL, 15);
+
+  // the wall opposite the window ahead
+  const next = Math.min(street, 2);
+  if (next !== bay) {
+    bay = next;
+    LIGHTS[SLOT.niche] = NICHES[bay];
+    setLight(SLOT.niche, NICHES[bay], 0);
   }
-  lv(SLOT.warning, calling * flash());
+  const since = bounds && next > 0 ? smooth(bounds[next - 1], bounds[next - 1] + 1, w.time) : 1;
+  lv(SLOT.niche, smooth(0.3, 0.8, w.lights) * since * (1 - w.reveal));
   const level = street < 3 ? [w.p1, w.p2, w.p3][street] : w.lane;
   for (let i = 0; i < 6; i++) lv(SLOT.street + i, level);
 
-  lv(SLOT.back, w.back * (1 - 0.75 * smooth(0.55, 0.9, w.wall)));
+  lv(SLOT.back, w.back * (1 - 0.9 * smooth(0.55, 0.95, w.wall)));
   lv(SLOT.rim, w.reveal);
   lv(SLOT.fill, w.reveal);
   lv(SLOT.torch, w.spot);
@@ -227,5 +254,18 @@ export function updateLights() {
   for (let i = 0; i < 3; i++) lv(SLOT.hall + i, seen * (0.18 + 0.82 * w.hall) * (1 - 0.42 * w.reading)); // calmer while there is something to read
   lv(SLOT.hall + 3, seen * (0.15 + 0.85 * w.hall) * (1 - 0.35 * w.reading));
   lv(SLOT.hall + 4, w.hall * (0.1 + 0.9 * w.model));
+  // a soft beam from beside the visitor rests wherever the lens is looking among the stones
+  const hanging = smooth(0.82, 1, w.wall) * (1 - smooth(0, 0.25, w.rubble));
+  if (hanging > 0) {
+    const { yaw, pitch } = cameraTrack().sample(w.time);
+    const [x, y, z] = LIGHTS[SLOT.stone].pos;
+    const far = 4.1;
+    LIGHTS[SLOT.stone].dir = [
+      WATCH[0] - Math.sin(yaw) * Math.cos(pitch) * far - x,
+      WATCH[1] + Math.sin(pitch) * far - y,
+      WATCH[2] - Math.cos(yaw) * Math.cos(pitch) * far - z,
+    ];
+    setLight(SLOT.stone, LIGHTS[SLOT.stone], hanging);
+  } else lv(SLOT.stone, 0);
   lv(SLOT.exit, w.hall * (0.06 + 0.94 * w.exitLight));
 }

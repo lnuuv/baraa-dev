@@ -6,7 +6,8 @@
  * - `hold`:   units the camera rests here (text is read during holds).
  * - `through`: the camera passes through without stopping (joined into one smooth move).
  * - `shift`:  lens shift [x, y] as a fraction of the frame. x > 0 puts the subject right of centre
- *             (text on the left; mirrored for Arabic), used on landscape screens. y > 0 lifts the
+ *             (text on the left), used on landscape screens; Arabic mirrors it, or takes the third number;
+ *             upright screens stay centred, or take the fourth. y > 0 lifts the
  *             subject up (text below), used on portrait screens. y < 0 lowers it on every screen.
  * - `wide`:   how much the lens opens up on narrow screens to keep the sides in frame (1 = default,
  *             0 = keep the lens as it is).
@@ -17,11 +18,12 @@
  * stop (lib/cinematic/camera.ts keeps the position perfectly constant between them).
  *
  * The path is one loop: the studio window → the corridor and its three windows → the developer → the
- * wall behind him comes down → the room → the door on its right, which opens into the studio → the
+ * wall behind him bursts open, and the services are read on its stones → through the hole into the room → the door on its right, which opens into the studio → the
  * same window. The last frame is the first frame.
  */
 import { viaDoor } from "./doorway";
 import { FIGURE, HALL, OPENINGS, READING, STREET } from "./layout";
+import { CLOSE, STONES, WATCH, stoneAt, stoneLabel } from "./stones";
 
 export type V3 = readonly [number, number, number];
 
@@ -34,42 +36,65 @@ export interface Shot {
   hold: number;
   through?: boolean;
   ease?: string;
-  shift?: readonly [number, number];
+  shift?: readonly [x: number, y: number, xArabic?: number, xUpright?: number];
   wide?: number;
 }
 
 /** World z of the featured facades, and the height they are looked at from afar. */
 const FACADE_Z = -STREET.front;
 
-/** Where the camera stands at each window, seen from the window's middle. */
-const STAND = { y: 1.68, z: 0.9 } as const;
+/** Where the camera stands at each window, seen from the window's middle: near enough to see the roofs. */
+const STAND = { y: 1.56, z: 0 } as const;
 const AHEAD: V3 = [FIGURE.x, 1.45, 0];
 
 interface Zoom {
   y: number;
   fov: number;
-  /** Lens shift that makes room for the words. */
+  /** Lens shift that makes room for the words; Arabic mirrors it unless it needs its own. */
   aside: number;
+  asideArabic?: number;
+  /** The same on an upright phone, where the words stand below. */
+  asideUpright?: number;
+  /** How far the building is lifted there to make room for them. */
+  lift?: number;
 }
+
+const aside = (z: Zoom, side: 1 | -1) => [z.aside * side, z.lift ?? 0.2, -(z.asideArabic ?? z.aside) * side, z.asideUpright ?? 0] as const;
 
 /**
  * The same visit at every window: walk up and stop, turn to the glass, zoom in on the building across
- * the square, look closer, zoom all the way out, turn back to the corridor. One position throughout.
+ * the road, look closer, zoom all the way out, turn back to the corridor. One position throughout.
  */
 function windowShots(id: string, cx: number, side: 1 | -1, walk: number, near: Zoom, detail: Zoom): Shot[] {
   const pos: V3 = [cx, STAND.y, STAND.z];
-  const wide: V3 = [cx, 3.2, FACADE_Z];
+  const wide: V3 = [cx, 3.6, FACADE_Z];
   return [
     { label: `${id}_ARRIVE`, pos, look: AHEAD, fov: 42, travel: walk, hold: 0.3 },
-    { label: `${id}_TURN`, pos, look: wide, fov: 50, travel: 2, hold: 0.35, shift: [0, 0.03] },
-    { label: `${id}_FOCUS`, pos, look: [cx, near.y, FACADE_Z], fov: near.fov, travel: 2.3, hold: 1.8, shift: [near.aside * side, 0.2] },
-    { label: `${id}_DETAIL`, pos, look: [cx, detail.y, FACADE_Z], fov: detail.fov, travel: 1.5, hold: 0.5, shift: [detail.aside * side, 0.2] },
-    { label: `${id}_RETURN`, pos, look: wide, fov: 50, travel: 2, hold: 0.25, shift: [0, 0.03] },
+    { label: `${id}_TURN`, pos, look: wide, fov: 58, travel: 2, hold: 0.35, shift: [0, 0.03] },
+    { label: `${id}_FOCUS`, pos, look: [cx, near.y, FACADE_Z], fov: near.fov, travel: 2.3, hold: 1.8, shift: aside(near, side) },
+    { label: `${id}_DETAIL`, pos, look: [cx, detail.y, FACADE_Z], fov: detail.fov, travel: 1.5, hold: 0.5, shift: aside(detail, side) },
+    { label: `${id}_RETURN`, pos, look: wide, fov: 58, travel: 2, hold: 0.25, shift: [0, 0.03] },
     { label: `${id}_RESUME`, pos, look: AHEAD, fov: 42, travel: 1.9, hold: 0.15 },
   ];
 }
 
 const [marj, agency, yours] = OPENINGS;
+
+/** How long the camera waits for the last pieces to come to rest. */
+export const FALL_HOLD = 0.9;
+
+/**
+ * The visit to the stones. The camera has not moved since the wall cracked and does not move now: the
+ * lens goes in on one stone, opens a little on the way to the next, and goes in again.
+ */
+const stoneShots: Shot[] = STONES.flatMap((s, i) => {
+  const look = stoneAt(s);
+  const before = i ? stoneAt(STONES[i - 1]) : look;
+  const visit: Shot = { label: stoneLabel(s.id), pos: WATCH, look, fov: CLOSE.fov, travel: i ? 0.95 : 2.3, hold: i ? 1.35 : 1.2, wide: CLOSE.wide };
+  if (!i) return [visit];
+  const between = look.map((v, k) => (v + before[k]) / 2) as unknown as V3;
+  return [{ label: `BEFORE_${stoneLabel(s.id)}`, pos: WATCH, look: between, fov: 21, travel: 0.95, hold: 0, through: true, wide: 0.9 }, visit];
+});
 
 /** Nominal length of the reading hold. On screen its length follows the height of the text (film.ts). */
 export const READ_UNITS = 6;
@@ -94,21 +119,25 @@ export const SHOTS: readonly Shot[] = [
   { label: "CHARACTER_GLIMPSE", pos: FIRST, look: AHEAD, fov: 4.8, travel: 2.6, hold: 0.8, shift: [0, 0.04], wide: 0.55 },
   { label: "CORRIDOR_WALK", pos: FIRST, look: AHEAD, fov: 40, travel: 2.3, hold: 0.25 },
   // 06–08 · the three windows
-  ...windowShots("MARJ", marj.x, 1, 4.4, { y: 3.6, fov: 21, aside: 0.21 }, { y: 2.5, fov: 13.5, aside: 0.21 }),
-  ...windowShots("AGENCY", agency.x, -1, 5.6, { y: 4.9, fov: 23, aside: 0.19 }, { y: 3.3, fov: 14, aside: 0.19 }),
-  // (the banner on the scaffolding has to fit beside the words, whole)
-  ...windowShots("YOURS", yours.x, 1, 5.6, { y: 5.2, fov: 24, aside: 0.25 }, { y: 4.8, fov: 19, aside: 0.29 }),
+  ...windowShots("MARJ", marj.x, 1, 4.4, { y: 4.0, fov: 39, aside: 0.2 }, { y: 3.5, fov: 27.5, aside: 0.17 }),
+  ...windowShots("AGENCY", agency.x, -1, 5.6, { y: 5.6, fov: 44, aside: 0.18, lift: 0.14 }, { y: 3.6, fov: 28, aside: 0.18 }),
+  // (the banner hangs on the left half of the building and has to fit beside the words, whole, in both languages)
+  ...windowShots("YOURS", yours.x, 1, 5.6, { y: 5.2, fov: 47, aside: 0.3, asideArabic: 0.05, asideUpright: 0.13 }, { y: 4.8, fov: 42, aside: 0.345, asideArabic: 0.02, asideUpright: 0.17 }),
   // 09 · the light finally reaches him; the lens goes in on his face, and out again
   { label: "CHARACTER_REVEAL", pos: MEET, look: [FIGURE.x, 1.1, 0], fov: 32, travel: 3.6, hold: 0.8, shift: [0.11, 0.12], wide: 1 },
   { label: "CHARACTER_PORTRAIT", pos: MEET, look: [FIGURE.x, 1.6, 0], fov: 11, travel: 2.2, hold: 1.1, shift: [0.16, 0.14], wide: 0.35 },
   // 10 · from his feet upwards he runs away like sand
   { label: "CHARACTER_SAND", pos: MEET, look: [FIGURE.x, 1.0, 0], fov: 30, travel: 1.9, hold: 4.2, wide: 1 },
-  // 11 · the wall behind him cracks, once, and again, and comes down
-  { label: "WALL_BREAK", pos: [87.9, 1.62, 0], look: [HALL.x0, 2.05, 0], fov: 38, travel: 1.7, hold: 6.4, wide: 0.7 },
+  // 11 · the wall behind him cracks, once, and again, and bursts open towards the visitor
+  { label: "WALL_BREAK", pos: WATCH, look: [HALL.x0, 2.0, 0], fov: 38, travel: 1.7, hold: 5.6, wide: 0.7 },
+  // 12 · the pieces hang in the air; his services are written on seven of them
+  ...stoneShots,
+  // … and when they have been read everything comes down, and the hole is the way in
+  { label: "STONES_FALL", pos: WATCH, look: [HALL.x0, 1.95, 0], fov: 42, travel: 2.1, hold: FALL_HOLD, wide: 0.7 },
   { label: "ROOM_ENTER", pos: [97.8, 1.85, 0], look: [HALL.x1, 2.5, 0], fov: 46, travel: 3.4, hold: 0, through: true, shift: [0, -READING.drop / 2], wide: 0.3 },
-  // 12 · the room. The camera stands still and square to the wall; the writing moves
+  // 13 · the room. The camera stands still and square to the wall; the writing moves
   { label: "ROOM_READ", pos: [READING.x, READING.y, READING.z], look: [HALL.x1, READING.y, READING.z], fov: READING.fov, travel: 1.7, hold: READ_UNITS, shift: [0, -READING.drop], wide: 0 },
-  // 13 · on the right, a door. It opens, and behind it is the room the film began in
+  // 14 · on the right, a door. It opens, and behind it is the room the film began in
   { label: "DOOR_TURN", pos: [104.6, 1.95, 0.9], look: [109.2, 1.75, 8], fov: 46, travel: 1.9, hold: 0.8, shift: [0.1, 0.12], wide: 0.6 },
   { label: "DOOR_FACE", pos: viaDoor([0, 1.64, 8.6]), look: viaDoor([0, 1.55, -4]), fov: 42, travel: 2.2, hold: 1.3, wide: 0.6 },
   { label: "STUDIO_CROSS", pos: viaDoor([0, 1.63, 1.4]), look: viaDoor([1.2, 0.2, -60]), fov: 46, travel: 3, hold: 0, through: true, wide: 0.8 },
@@ -128,6 +157,7 @@ export const BEATS = [
   { id: "agency", from: "AGENCY_ARRIVE" },
   { id: "yours", from: "YOURS_ARRIVE" },
   { id: "developer", from: "CHARACTER_REVEAL" },
+  { id: "services", from: stoneLabel(STONES[0].id) },
   { id: "room", from: "ROOM_ENTER" },
   { id: "door", from: "DOOR_TURN" },
 ] as const;
@@ -144,6 +174,8 @@ export const ANCHORS: Record<string, { label: string; offset: number }> = {
   "am-agency": { label: "AGENCY_FOCUS", offset: 0.7 },
   "new-business": { label: "YOURS_FOCUS", offset: 0.8 },
   developer: { label: "CHARACTER_PORTRAIT", offset: 0.4 },
+  services: { label: stoneLabel("services"), offset: 0.3 },
+  design: { label: stoneLabel("design"), offset: 0.3 },
   door: { label: "DOOR_TURN", offset: 0.35 },
 };
 

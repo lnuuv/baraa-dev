@@ -29,7 +29,7 @@ export default function ProjectWorlds({ lib, tier, arabic }: { lib: Library; tie
       group.position.x = 2 * o.x;
       const zone = [ZONE.dairy, ZONE.agency, ZONE.site][i];
       const street = new Kit(`street-${o.id}`);
-      buildStreet(street, lib, o.x, zone, 11 + i * 37, details);
+      buildStreet(street, lib, o.x, zone, 11 + i * 37, details, i === 2);
       const building = new Kit(o.id);
       const update =
         i === 0 ? buildDairy(building, lib, o.x, arabic, details) : i === 1 ? buildAgency(building, lib, o.x) : buildSite(building, lib, o.x, arabic, details);

@@ -6,6 +6,7 @@ import type { Copy, Lang } from "@/content/copy";
 import { projects } from "@/content/projects";
 import { FILM_UNITS } from "@/lib/cinematic/shots";
 import CinematicStage from "./CinematicStage";
+import StoneText from "./StoneText";
 import WallText from "./WallText";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -27,7 +28,8 @@ const PINS = [
 /**
  * The film: one tall section whose stage stays on screen while the scroll drives the camera from
  * the city, back through the studio window, along the corridor and its three project windows, past
- * the developer into the final room, and out through its door back to the first frame.
+ * the developer and the stones of the wall behind him into the final room, and out through its door back
+ * to the first frame.
  *
  * All of its text is plain server-rendered HTML in reading order. With WebGL and motion it sits
  * over the 3D stage as timed overlays; for a visitor who prefers the simple page, and wherever the
@@ -235,10 +237,15 @@ export default function CinematicFilm({ t, lang }: { t: Copy; lang: Lang }) {
 
         <p className="reel-still-note mono">{f.still}</p>
 
-        {/* 07 · the room: everything else is written on its wall */}
-        <WallText t={t} />
+        <div className="writing">
+          {/* 07 · the stones that fly out of the wall: the services */}
+          <StoneText t={t} />
 
-        {/* 08 · the way out (only the film has a door) */}
+          {/* 08 · the room: everything else is written on its wall */}
+          <WallText t={t} />
+        </div>
+
+        {/* 09 · the way out (only the film has a door) */}
         <section className="beat beat-door" data-beat="door" aria-labelledby="door-title">
           <p className="eyebrow">{f.door.eyebrow}</p>
           <h2 id="door-title" className="door-title">

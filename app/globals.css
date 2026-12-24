@@ -1107,9 +1107,12 @@ html[lang="ar"] .build-title {
  * wall by components/cinematic/canvas/WallLayer.tsx; without the film it is the rest of the page.
  */
 
-.wall {
+.writing {
   --wall-ink: #fff1d8;
   color: var(--wall-ink);
+}
+.cine .writing {
+  display: contents;
 }
 .cine .wall {
   position: absolute;
@@ -1154,7 +1157,7 @@ html[lang="ar"] .build-title {
   gap: clamp(0.9rem, 1.6vh, 1.4rem);
   max-width: 54rem;
 }
-.wall .eyebrow {
+.writing .eyebrow {
   margin-bottom: 0;
   color: var(--color-lamp-hot);
 }
@@ -1320,6 +1323,103 @@ html[lang="ar"] :is(.wall-names, .wall-roles b, .wall-facts) {
 }
 html[lang="ar"] .wall-ask {
   line-height: 1.5;
+}
+
+/*
+ * The writing on the stones. Each layer is as wide as the front of its stone, 40em, whatever the screen
+ * (components/cinematic/canvas/StoneLayer.tsx sets its size and lays it there), so everything is in em.
+ */
+.cine .stones {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: clip;
+  pointer-events: none;
+}
+.cine .stone {
+  position: absolute;
+  top: 0;
+  left: 0;
+  align-content: center;
+  gap: 0.9em;
+  max-width: none;
+  margin: 0;
+  padding-inline: 2.4em;
+  opacity: 0;
+  text-shadow: 0 0 1.4em rgb(255 176 92 / 0.32), 0 0.06em 0.3em rgb(20 9 2 / 0.75);
+  transform-origin: 0 0;
+  will-change: transform, opacity;
+}
+/* the stone is darker where it is written on, so the words stand out of its brightest plaster */
+.cine .stone::before {
+  content: "";
+  position: absolute;
+  inset: -4% -3%;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(18 9 3 / 0.5), rgb(18 9 3 / 0.42) 60%, rgb(18 9 3 / 0));
+}
+.cine .stone :is(.wall-count, .still-hall) {
+  display: none;
+}
+.cine .stone :is(.eyebrow, .wall-note) {
+  font-size: 0.95em;
+}
+/* the first stone says what the others are about */
+.cine .stone.wall-head .eyebrow {
+  font-size: 1.7em;
+}
+.cine .stone :is(.wall-title, .wall-big) {
+  font-size: 3.9em;
+  line-height: 0.96;
+}
+.cine .stone .wall-lead {
+  max-width: 25em;
+  font-size: 1.4em;
+  line-height: 1.35;
+}
+.cine .stone .wall-text {
+  max-width: 26em;
+  font-size: 1.4em;
+  line-height: 1.42;
+}
+.cine .stone.wall-design .wall-text {
+  max-width: 30em;
+  font-size: 1.22em;
+}
+.cine[lang="ar"] .stone :is(.wall-title, .wall-big) {
+  font-size: 3.3em;
+  line-height: 1.3;
+}
+.cine[lang="ar"] .stone :is(.wall-lead, .wall-text) {
+  line-height: 1.65;
+}
+@media (max-aspect-ratio: 1/1) {
+  .cine .stone {
+    gap: 0.8em;
+  }
+  .cine .stone :is(.eyebrow, .wall-note) {
+    font-size: 1.4em;
+  }
+  .cine .stone :is(.wall-title, .wall-big) {
+    font-size: 3.4em;
+  }
+  .cine .stone :is(.wall-lead, .wall-text),
+  .cine .stone.wall-design .wall-text {
+    max-width: none;
+    font-size: 1.85em;
+    line-height: 1.32;
+  }
+  .cine[lang="ar"] .stone :is(.wall-title, .wall-big) {
+    font-size: 3em;
+  }
+  .cine[lang="ar"] .stone :is(.wall-lead, .wall-text) {
+    font-size: 1.8em;
+    line-height: 1.5;
+  }
+  /* the longest text has to fit the stone here, too */
+  .cine .stone .film-only {
+    display: none;
+  }
 }
 
 /* the door out of the room */
@@ -1616,7 +1716,7 @@ html:not(.cine) .reel-still-note {
 html:not(.cine) .beat-door {
   display: none;
 }
-html:not(.cine) .wall {
+html:not(.cine) .writing {
   padding: clamp(5rem, 11vw, 9rem) var(--pad) clamp(5.5rem, 8vw, 7rem);
   /* lamps along the page: warm light that washes over a dark wall, now from one side, now from the other */
   background:
@@ -1625,11 +1725,11 @@ html:not(.cine) .wall {
     radial-gradient(70rem 50rem at 4% 54%, rgb(255 166 77 / 0.12), transparent 70%),
     radial-gradient(64rem 48rem at 100% 78%, rgb(255 181 69 / 0.13), transparent 70%);
 }
-html:not(.cine) .wall :is(section, footer) {
+html:not(.cine) .writing :is(section, footer) {
   max-width: 88rem;
   margin: 0 auto clamp(6rem, 13vw, 11rem);
 }
-html:not(.cine) .wall footer {
+html:not(.cine) .writing footer {
   margin-bottom: 0;
 }
 html:not(.cine) .wall-item {
@@ -1695,18 +1795,18 @@ html:not(.cine) .wall-foot :is(.socials-detailed, .wall-end) {
 
 @media (min-width: 900px) {
   /* titles keep their place on one side while the writing passes on the other */
-  html:not(.cine) .wall section:has(> .wall-service) {
+  html:not(.cine) .writing section:has(> .wall-service) {
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     column-gap: clamp(2.5rem, 6vw, 6.5rem);
   }
-  html:not(.cine) .wall section:has(> .wall-service) > .wall-head {
+  html:not(.cine) .writing section:has(> .wall-service) > .wall-head {
     grid-row: 1 / span 12;
     position: sticky;
     top: 7rem;
     align-self: start;
   }
-  html:not(.cine) .wall section:has(> .wall-service) > .wall-service {
+  html:not(.cine) .writing section:has(> .wall-service) > .wall-service {
     grid-column: 2;
   }
   html:not(.cine) .wall-design {
@@ -1720,12 +1820,12 @@ html:not(.cine) .wall-foot :is(.socials-detailed, .wall-end) {
   html:not(.cine) .wall-design .still-hall {
     grid-area: 1 / 2 / span 4 / auto;
   }
-  html:not(.cine) .wall section:has(> .wall-step) {
+  html:not(.cine) .writing section:has(> .wall-step) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: clamp(2rem, 5vw, 5rem);
   }
-  html:not(.cine) .wall section:has(> .wall-step) > .wall-head {
+  html:not(.cine) .writing section:has(> .wall-step) > .wall-head {
     grid-column: 1 / -1;
     margin-bottom: clamp(2.5rem, 5vw, 4.5rem);
   }

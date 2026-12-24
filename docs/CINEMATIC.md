@@ -1,9 +1,10 @@
 # The cinematic journey: how it is built
 
-One scroll-driven walk that ends where it began: Amman at night → the studio → a long corridor lit by
-torches, with three project windows → the developer, who runs away like sand → the wall with his name,
-which cracks and falls → one last room where everything else is written on the wall → a door that opens
-straight into the studio → the same window and the first frame again.
+One scroll-driven walk that ends where it began: Amman at night → the studio → a long, dark corridor with
+a few torches and three project windows → the developer, who runs away like sand → the wall with his name,
+which cracks and bursts open in the middle → its stones, held in the air, with one service on each → one
+last room where everything else is written on the wall → a door that opens straight into the studio → the
+same window and the first frame again.
 
 The night view of Amman that opens the site is the fixed point of the design. Leave it as it is.
 
@@ -14,9 +15,9 @@ The night view of Amman that opens the site is the fixed point of the design. Le
   them. The camera is a pure function of `world.time`, so scrolling back plays everything in reverse
   and a jump to any position is always valid.
 - **One scroll driver.** Lenis smooths native scrolling. Nothing else moves the page.
-- **All text is HTML**, rendered on the server and typed in both languages. In the last room it is
-  projected onto the 3D wall with a CSS matrix; while the camera rests, that matrix is the identity
-  and the text is as sharp as on any page.
+- **All text is HTML**, rendered on the server and typed in both languages. On the stones and in the last
+  room it is projected onto the 3D surface with a CSS matrix. In the room, while the camera rests, that
+  matrix is the identity and the text is as sharp as on any page.
 - **During a zoom the camera stands still.** It walks, stops, turns on the spot, and then only the lens
   moves in and out. Shots that share a position are such a stop, and `lib/cinematic/camera.ts` keeps the
   position constant between them.
@@ -31,9 +32,9 @@ Y is up, the studio floor is y = 0, the city lies toward −z. Numbers live in `
 | Place | Extent |
 | --- | --- |
 | Studio | x −4.5…4.5, z −4…3.5, window onto the city in the −z wall, back door in the +z wall |
-| Corridor | x 4.5…96, 6 m wide, 4.5 m high, torches on both walls |
+| Corridor | x 4.5…96, 6 m wide, 4.5 m high; stone arches (`ARCHES`), oak beams, torches on both walls, and niches opposite each window |
 | Project windows | in the left wall at x = 26, 50 and 74, 6 m wide |
-| Streets | one outside each window, 42 m to each side; the building stands 44 m away. Only the street in view is drawn |
+| Streets | one outside each window, 30 m to each side; the building stands 18.5 m from the street's origin (`STREET.front`). Only the street in view is drawn |
 | Developer | x = 91.5, 1.8 m tall, facing the visitor |
 | Name wall | x = 96, the end of the corridor, 24 cm thick |
 | Last room | x 96.4…118, z −8…8, 9 m high; the text is on its far wall, the exit in its right wall |
@@ -54,13 +55,17 @@ camera away.
 | `MARJ_*` `AGENCY_*` `YOURS_*` | six shots per window from one position: arrive, turn, focus, detail, return, resume |
 | `CHARACTER_REVEAL` `_PORTRAIT` | the light reaches him; the lens goes in on his face and out again |
 | `CHARACTER_SAND` | he runs away like sand, from the feet up |
-| `WALL_BREAK` `ROOM_ENTER` | the wall cracks, step by step, and falls into the room |
+| `WALL_BREAK` | the wall cracks, step by step, then its middle bursts open toward the visitor and the pieces hang in the air |
+| `STONE_*` | one per stone: the lens goes from stone to stone and rests on each. `BEFORE_STONE_*` is the way between two of them |
+| `STONES_FALL` `ROOM_ENTER` | the stones drop, and the camera walks through the hole |
 | `ROOM_READ` | the camera rests while the wall text travels up |
 | `DOOR_TURN` `DOOR_FACE` | the door on the right opens |
 | `STUDIO_CROSS` `STUDIO_WINDOW` `HOME` | through the studio to the window; `HOME` is the same frame as `CITY` |
 
-A signal light flashes inside the corridor shortly before each window: green, violet, red. It is off by the
-time the camera zooms in, stays under three flashes a second, and follows the scroll instead of the clock when motion is paused.
+Before each window coloured light calls inside the corridor: green, violet, red. It runs along the three
+arches in front of the window and the window's frame answers with two flashes (`call()` in `lights.ts`). It is
+off by the time the camera zooms in, stays under three flashes a second, and follows the scroll instead of
+the clock when motion is paused.
 
 The length of `ROOM_READ` is not a number in that file. It follows the measured height of the wall text
 (`lib/cinematic/wall.ts`), so longer copy or a narrower screen makes the hold longer, never faster.
@@ -73,17 +78,20 @@ The length of `ROOM_READ` is not a number in that file. It follows the measured 
 | `lib/cinematic/quality.ts` | the three device tiers |
 | `lib/view.ts`, `components/experience/EntryChoice.tsx` | the first screen, which asks 3D or 2D, and the memory of the answer |
 | `lib/cinematic/fail.ts` | the way out to the simple page |
-| `components/cinematic/CinematicFilm.tsx`, `WallText.tsx` | the HTML of the journey and of the last room |
+| `components/cinematic/CinematicFilm.tsx`, `StoneText.tsx`, `WallText.tsx` | the HTML of the journey, of the stones and of the last room |
+| `lib/cinematic/stones.ts`, `canvas/StoneLayer.tsx` | which stone carries what and where it hangs; lays its text on it |
+| `components/cinematic/canvas/scenes/wallMotion.ts` | the flight of every piece of the wall |
 | `components/cinematic/canvas/World.tsx` | builds the world in four stages |
 | `components/cinematic/canvas/warm.ts` | draws every new mesh once, unseen, before it is needed |
 | `components/cinematic/canvas/lights.ts`, `materials/arch.ts` | the lights and the shading |
+| `components/cinematic/canvas/torches.ts`, `materials/mirror.ts` | the torches, and the lights the polished floor mirrors |
 | `components/cinematic/canvas/scenes/` | studio, corridor, developer (`SandFall.ts`: his sand), name wall, room, lane, and the three streets |
 | `components/experience/SceneManager.tsx` | scrolling, links, keyboard focus, closing the loop |
 | `components/experience/ViewControls.tsx` | pause motion, simple view |
 
 **Lighting.** Interiors use three's standard materials with an extra light list and analytic corner shading.
 Each surface belongs to a zone and `packLights()` gives it only the lights of that zone, eight at most, so
-light cannot leak through walls. The 22 torches are separate: a point is lit by the three pairs next to it. Do not branch on the loop index
+light cannot leak through walls. The six torches are separate: a point is lit by the three pairs next to it. Do not branch on the loop index
 inside that light loop: Direct3D unrolls it and compile time explodes. On his skin the torches count for 0.4
 only, because in bare firelight it turns red; the lamp in `FigureLight.tsx` does the rest.
 
@@ -94,9 +102,21 @@ of being computed per pixel, and the sky is drawn after the solid things, so onl
 shown. Without that last step the first look down the corridor and at the first street each froze the
 picture for about 0.6 s on an Intel HD 620.
 
-**The wall.** `scripts/film/wall.py` cuts it into 117 stones and lets Blender's rigid-body solver drop them.
-The site plays the result forwards and backwards with the scroll (`public/models/wall.bin`, 176 KB). A few
-bricks and stones stay on the floor.
+**The fire.** `scripts/film/fire.py` burns a torch in Blender's gas solver and writes down how much fire there
+is in every picture; `scripts/film/fire-strip.mjs` makes them loop and puts them on one sheet
+(`public/textures/fire.webp`, 47 KB). The shader turns the amount into colour. Every torch starts at another picture.
+
+**The dark.** The corridor has six torches, the streets are dim so that only the shop stands out, and the
+third street (`blackout` in `street.ts`) has no lit window at all: a banner and a red glow are what one sees.
+
+**The wall.** `scripts/film/wall.py` (plain Python, no Blender) draws it: concrete blocks with plaster on them,
+the cracks, an irregular hole in the middle, and seven large stones cut out of what was there. The result is
+`public/models/wall.json` (150 KB). `wallMotion.ts` works out the flight of every piece once, when the wall is
+built, and stores it in a texture; the scroll plays it forwards and backwards. The rest of the wall stays
+standing around the hole, and the rubble stays on the floor.
+
+**The stones.** To add or reorder services, change `STONES` in `lib/cinematic/stones.ts` and the text in
+`StoneText.tsx`. The wall file has seven stones; more than that needs a new entry in `PLACES` in `wall.py`.
 
 **The simple page.** Its pictures are frames of the film, so both versions show the same places. After
 changing a scene, take them again with the site running: `npm run stills`. The script can also take single

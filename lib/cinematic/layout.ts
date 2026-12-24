@@ -31,12 +31,19 @@ export const OPENINGS = [
 export const OPENING = { w: 6, y0: 0.35, h: 3.75 } as const;
 
 /**
+ * Stone arches divide the corridor into bays: `xs` is the middle of each, `half` and `h` the opening
+ * they leave, `r` the radius of its upper corners. One stands close at each side of every window.
+ */
+export const ARCHES = { xs: [5.9, 11.3, 16.65, 22.35, 29.65, 34.55, 40.4, 46.35, 53.65, 58.55, 64.4, 70.35, 77.65, 84.3, 94.7], depth: 0.6, half: 2.7, h: 4.1, r: 1.1 } as const;
+/** The arches that call before each window, in the order the light runs along them. */
+export const CALLING = [[16.65, 22.35, 29.65], [40.4, 46.35, 53.65], [64.4, 70.35, 77.65]] as const;
+
+/**
  * The street outside each window. Streets are authored in local coordinates that face the
  * corridor (+z runs away from it) and turned half a circle around the window's centre:
- * world = (2·x − lx, ly, −lz). `front` is where the featured building stands: across the road and the
- * whole depth of a square, so it is first seen small and far away.
+ * world = (2·x − lx, ly, −lz). `front` is where the featured building stands: just across the road.
  */
-export const STREET = { z0: CORRIDOR.z1 + CORRIDOR.wall, z1: 82, half: 42, front: 44 } as const;
+export const STREET = { z0: CORRIDOR.z1 + CORRIDOR.wall, z1: 54, half: 30, front: 18.5 } as const;
 
 /** The developer, standing at the far end, facing back down the corridor. */
 export const FIGURE = { x: 91.5, z: 0, height: 1.8 } as const;

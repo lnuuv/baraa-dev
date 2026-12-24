@@ -23,7 +23,7 @@ const en = {
   hud: {
     scene: "Scene",
     local: "Amman",
-    scenes: { services: "Services", design: "3D design", process: "Process", about: "About", tools: "Tools", contact: "Contact" },
+    scenes: { process: "Process", about: "About", tools: "Tools", contact: "Contact" },
   },
   cursor: { open: "Open", view: "View", send: "Send" },
   hero: {
@@ -81,7 +81,7 @@ const en = {
     skip: "Skip the film",
     skipAria: "Skip the film and go to the services",
     scroll: "Scroll to walk in",
-    beats: { city: "The city", studio: "The studio", corridor: "The corridor", marj: "Marj Al-Hamam", agency: "AM Agency", yours: "Your build", developer: "The developer", room: "The room", door: "The way out" },
+    beats: { city: "The city", studio: "The studio", corridor: "The corridor", marj: "Marj Al-Hamam", agency: "AM Agency", yours: "Your build", developer: "The developer", services: "Services", room: "The room", door: "The way out" },
     developer: {
       eyebrow: "Freelance web developer · Amman",
       line: "The person you talk to is the person building your site.",
@@ -121,7 +121,7 @@ const en = {
     title: "3D Design & Blender",
     big: "Some things are easier to understand when you can walk around them.",
     text: "I use Blender to shape objects, products and spaces, then bring 3D to the web, where visitors can move through it instead of looking at a picture.",
-    live: "This room is one example of that last part: your browser is drawing it live.",
+    live: "This stone is one example of that last part: your browser is drawing it live.",
   },
   process: {
     eyebrow: "Process",
@@ -224,7 +224,7 @@ const ar: Copy = {
   hud: {
     scene: "المشهد",
     local: "عمّان",
-    scenes: { services: "الخدمات", design: "تصميم 3D", process: "آلية العمل", about: "نبذة", tools: "الأدوات", contact: "تواصل" },
+    scenes: { process: "آلية العمل", about: "نبذة", tools: "الأدوات", contact: "تواصل" },
   },
   cursor: { open: "افتح", view: "شاهد", send: "أرسل" },
   hero: {
@@ -282,7 +282,7 @@ const ar: Copy = {
     skip: "تخطَّ الفيلم",
     skipAria: "تخطَّ الفيلم وانتقل إلى الخدمات",
     scroll: "مرّر لتدخل",
-    beats: { city: "المدينة", studio: "الاستوديو", corridor: "الممر", marj: "مرج الحمام", agency: "AM Agency", yours: "مشروعك", developer: "المطوّر", room: "الغرفة", door: "طريق الخروج" },
+    beats: { city: "المدينة", studio: "الاستوديو", corridor: "الممر", marj: "مرج الحمام", agency: "AM Agency", yours: "مشروعك", developer: "المطوّر", services: "الخدمات", room: "الغرفة", door: "طريق الخروج" },
     developer: {
       eyebrow: "مطوّر ويب مستقل · عمّان",
       line: "الشخص الذي تتحدث معه هو نفسه من يبني موقعك.",
@@ -322,7 +322,7 @@ const ar: Copy = {
     title: "تصميم 3D وBlender",
     big: "بعض الأشياء تُفهم أكثر حين تستطيع أن تدور حولها.",
     text: "أستخدم Blender لتشكيل المجسّمات والمنتجات والمساحات، ثم أنقل ثلاثي الأبعاد إلى الويب ليتحرك الزائر داخله بدل أن يكتفي بصورة.",
-    live: "هذه الغرفة مثال على الجزء الأخير: متصفحك يرسمها الآن مباشرة.",
+    live: "هذا الحجر مثال على الجزء الأخير: متصفحك يرسمه الآن مباشرة.",
   },
   process: {
     eyebrow: "آلية العمل",

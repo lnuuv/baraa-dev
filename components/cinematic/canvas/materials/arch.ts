@@ -5,7 +5,8 @@
  *    physical BRDF (so concrete, screed, wood and fabric respond correctly, highlights included) and
  *    range-culled per fragment. Every surface belongs to a zone and is handed the lights of that zone
  *    only: light never leaks through a wall, and a fragment never asks about a lamp in another room.
- *    The corridor's 22 torches stand in a row, so a fragment looks at the three pairs next to it.
+ *    The corridor's torches stand in a row, so a fragment looks at the two places next to it.
+ *    The glowing lines that call before a window light the corridor as lines, not as a lamp.
  * 2. Analytic corner ambient occlusion from the interior volumes (room, corridor, courtyards, hall):
  *    soft darkening where floors meet walls and walls meet ceilings — the contact shadows that make
  *    a real-time interior read as a photograph.
@@ -15,13 +16,13 @@
  * like sand, and the wall, which cracks and falls, are the two exceptions.
  */
 import * as THREE from "three";
-import { FIGURE, ZONE } from "@/lib/cinematic/layout";
+import { ARCHES, CORRIDOR, FIGURE, OPENING, ZONE } from "@/lib/cinematic/layout";
 import { rng } from "../geometry";
 
 /** How many lights there are in all, and how many one surface can be lit by at a time (torches aside). */
-export const LIGHT_SLOTS = 19;
+export const LIGHT_SLOTS = 20;
 const MAX_LIGHTS = 8;
-export const TORCH_PAIRS = 11;
+export const TORCH_PAIRS = 5;
 export const MAX_AO = 8;
 const glf = (n: number) => n.toFixed(4);
 
@@ -56,11 +57,15 @@ function lattice() {
 /** Uniforms shared by every architectural material. */
 export const archUniforms = {
   uLattice: { value: lattice() },
-  /** Per pair of torches: x, and how bright the left and the right one burn (0 … 1). */
+  /** Per place: x, and how bright the torch on the left and the one on the right wall burn (0 … 1; 0: there is none). */
   uTorches: { value: Array.from({ length: TORCH_PAIRS }, () => v4()) },
   /** Height of the flames, their distance from the middle of the corridor, their range. */
   uTorchAt: { value: new THREE.Vector3(0, 0, 1) },
   uFire: { value: new THREE.Vector3() },
+  /** The lines that call before a window: x and brightness of three arches, then of the window's frame. */
+  uCue: { value: Array.from({ length: 4 }, () => v4()) },
+  uCueColor: { value: new THREE.Vector3() },
+  uCueOn: { value: false },
   uAOMin: { value: Array.from({ length: MAX_AO }, () => new THREE.Vector3(1e5, 1e5, 1e5)) },
   uAOMax: { value: Array.from({ length: MAX_AO }, () => new THREE.Vector3(-1e5, -1e5, -1e5)) },
   uAOCount: { value: 0 },
@@ -119,6 +124,9 @@ uniform vec4 uTorches[ TORCH_PAIRS ];
 uniform vec3 uTorchAt;
 uniform vec3 uFire;
 uniform bool uTorchlit;
+uniform vec4 uCue[ 4 ];
+uniform vec3 uCueColor;
+uniform bool uCueOn;
 uniform highp sampler3D uLattice;
 uniform vec3 uAOMin[ AO_MAX ];
 uniform vec3 uAOMax[ AO_MAX ];
@@ -156,6 +164,13 @@ float archAO( vec3 p, vec3 n ) {
     if ( abs( n.z ) < 0.7 ) ao *= archAOTerm( a.z ) * archAOTerm( c.z );
   }
   return ao;
+}
+// light of a thin glowing line on a surface facing n; a and b are its ends seen from there (after Karis 2013)
+float archLine( vec3 a, vec3 b, vec3 n ) {
+  float la = inversesqrt( dot( a, a ) + 0.02 );
+  float lb = inversesqrt( dot( b, b ) + 0.02 );
+  float k = la * lb;
+  return k / ( 0.5 + 0.5 * dot( a, b ) * k + 0.04 * k ) * max( 0.5 * ( dot( n, a ) * la + dot( n, b ) * lb ), 0.0 );
 }
 #ifdef ARCH_SELF
 // these lights cast no shadow, but one that stands behind him must not reach through his head onto his nose
@@ -203,6 +218,7 @@ const FRAG_LIGHTS = /* glsl */ `
 #ifdef ARCH_SELF
   radiance *= archSelf( inverseTransformDirection( reflect( - geometryViewDir, geometryNormal ), viewMatrix ) );
 #endif
+vec3 surfN = inverseTransformDirection( geometryNormal, viewMatrix );
 {
   for ( int i = 0; i < AL_MAX; i ++ ) {
     vec4 lc = uALCol[ i ];
@@ -213,27 +229,27 @@ const FRAG_LIGHTS = /* glsl */ `
     if ( d2 > lp.w * lp.w ) continue;
     float d = sqrt( d2 );
     vec3 lw = toL / max( d, 1e-4 );
+    if ( dot( lw, surfN ) <= 0.0 ) continue; // it shines on the other side
     vec4 ld = uALDir[ i ];
     float cone = 1.0;
     if ( ld.w > -1.5 ) cone = smoothstep( ld.w, lc.w, dot( - lw, ld.xyz ) );
     if ( cone <= 0.0 ) continue;
     float win = saturate( 1.0 - pow2( pow2( d / lp.w ) ) );
     float att = win * win / max( d2, 0.09 );
+#ifdef ARCH_SELF
+    att *= archSelf( lw );
+#endif
     IncidentLight archLight;
     archLight.direction = normalize( ( viewMatrix * vec4( lw, 0.0 ) ).xyz );
-    if ( dot( archLight.direction, geometryNormal ) <= 0.0 ) continue; // it shines on the other side
-    archLight.color = lc.rgb * att * cone;
-#ifdef ARCH_SELF
-    archLight.color *= archSelf( lw );
-#endif
+    archLight.color = lc.rgb * ( att * cone );
     archLight.visible = true;
     RE_Direct( archLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
   }
 }
 if ( uTorchlit ) {
-  int first = 0; // the first pair this point is in reach of; there are never more than three
+  int first = 0; // the first place this point is in reach of; there are never more than two
   for ( int i = 0; i < TORCH_PAIRS; i ++ ) first += int( step( uTorches[ i ].x + uTorchAt.z, vArchPos.x ) );
-  for ( int k = 0; k < 6; k ++ ) {
+  for ( int k = 0; k < 4; k ++ ) {
     int pair = first + k / 2;
     if ( pair >= TORCH_PAIRS ) continue;
     vec4 torch = uTorches[ pair ];
@@ -244,17 +260,43 @@ if ( uTorchlit ) {
     float d2 = dot( toL, toL );
     if ( d2 > uTorchAt.z * uTorchAt.z ) continue;
     float d = sqrt( d2 );
+    vec3 lw = toL / max( d, 1e-4 );
+    if ( dot( lw, surfN ) <= 0.0 ) continue;
     float win = saturate( 1.0 - pow2( pow2( d / uTorchAt.z ) ) );
-    IncidentLight archLight;
-    archLight.direction = normalize( ( viewMatrix * vec4( toL / max( d, 1e-4 ), 0.0 ) ).xyz );
-    if ( dot( archLight.direction, geometryNormal ) <= 0.0 ) continue;
-    archLight.color = uFire * ( burn * win * win / max( d2, 0.09 ) );
+    float att = burn * win * win / ( d2 + 0.16 ); // (a flame is not a point: no white spot behind it)
 #ifdef ARCH_SELF
-    archLight.color *= 0.4 * archSelf( toL / max( d, 1e-4 ) ); // (in bare firelight his skin would turn red)
+    att *= 0.4 * archSelf( lw ); // (in bare firelight his skin would turn red)
 #endif
+    IncidentLight archLight;
+    archLight.direction = normalize( ( viewMatrix * vec4( lw, 0.0 ) ).xyz );
+    archLight.color = uFire * att;
     archLight.visible = true;
     RE_Direct( archLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
   }
+}
+if ( uTorchlit && uCueOn ) {
+  float lines = 0.0;
+  for ( int i = 0; i < 3; i ++ ) {
+    float dx = uCue[ i ].x - vArchPos.x;
+    float near = saturate( 1.0 - dx * dx / 90.0 );
+    vec3 a = vec3( dx, - vArchPos.y, ${glf(-ARCHES.half + 0.05)} - vArchPos.z );
+    vec3 b = vec3( dx, ${glf(ARCHES.h - 0.4)} - vArchPos.y, a.z );
+    vec3 c = vec3( dx, ${glf(ARCHES.h - 0.05)} - vArchPos.y, ${glf(-ARCHES.half + 0.6)} - vArchPos.z );
+    vec3 d = vec3( dx, c.y, ${glf(ARCHES.half - 0.6)} - vArchPos.z );
+    vec3 e = vec3( dx, b.y, ${glf(ARCHES.half - 0.05)} - vArchPos.z );
+    vec3 g = vec3( dx, a.y, e.z );
+    lines += uCue[ i ].y * near * near * ( archLine( a, b, surfN ) + archLine( c, d, surfN ) + archLine( e, g, surfN ) );
+  }
+  {
+    float dx = uCue[ 3 ].x - vArchPos.x;
+    float near = saturate( 1.0 - dx * dx / 120.0 );
+    vec3 a = vec3( dx - ${glf(OPENING.w / 2 + 0.06)}, ${glf(OPENING.y0)} - vArchPos.y, ${glf(CORRIDOR.z0 + 0.06)} - vArchPos.z );
+    vec3 b = vec3( a.x, ${glf(OPENING.h + 0.06)} - vArchPos.y, a.z );
+    vec3 c = vec3( dx + ${glf(OPENING.w / 2 + 0.06)}, b.y, a.z );
+    vec3 d = vec3( c.x, a.y, a.z );
+    lines += uCue[ 3 ].y * near * near * ( archLine( a, b, surfN ) + archLine( b, c, surfN ) + archLine( c, d, surfN ) );
+  }
+  reflectedLight.directDiffuse += lines * uCueColor * BRDF_Lambert( material.diffuseColor );
 }
 #include <lights_fragment_end>
 `;
@@ -352,12 +394,13 @@ export function sandDepth() {
   return m;
 }
 
-/* ------------------------------------------------------------------ the wall that cracks and falls */
+/* ------------------------------------------------------------------ the wall that cracks and bursts */
 
 /**
- * Every stone carries its number, its centre, and for each corner how far it is from the nearest joint
- * and when that joint cracks. `uWall` 0 → 0.5 opens the joints one after another; 0.5 → 1 plays the
- * recorded fall (scripts/film/wall.py), a texture with one row pair per stone and one column per frame.
+ * Every piece carries its number and its centre. The plaster's corners also know how far they are from
+ * the crack along their edge, when it opens there and how wide it gets. `uWall` 0 to 0.5 opens the cracks
+ * one after another; then `uFrame` runs through the flight of the pieces (scenes/wallMotion.ts), a texture
+ * with one row pair per piece and one column per frame. Pieces with `aDrop` come off by themselves, before.
  */
 export const WALL_MOTION_GLSL = /* glsl */ `
 vec3 turnBy( vec3 v, vec4 q ) { return v + 2.0 * cross( q.xyz, cross( q.xyz, v ) + q.w * v ); }
@@ -365,46 +408,54 @@ vec3 turnBy( vec3 v, vec4 q ) { return v + 2.0 * cross( q.xyz, cross( q.xyz, v )
 const WALL_VERT_HEAD = /* glsl */ `
 attribute float aStone;
 attribute vec3 aCentre;
-attribute vec2 aJoint;
-attribute vec4 aTint;
+attribute vec3 aJoint;
+attribute vec3 aTint;
+attribute float aDrop;
 uniform float uWall;
-uniform float uRubble;
-uniform float uFrames;
+uniform float uFrame;
+uniform vec2 uHit;
 uniform highp sampler2D uMotion;
-varying vec2 vJoint;
-varying vec4 vTint;
+varying vec3 vJoint;
+varying vec3 vTint;
 varying vec3 vRest;
-varying float vCrumble;
+varying float vInlay;
 ${WALL_MOTION_GLSL}
 vec3 stoneAt;
 vec4 stoneTurn;
 void stoneNow() {
-  float f = clamp( uWall * 2.0 - 1.0, 0.0, 1.0 ) * ( uFrames - 1.0 );
-  int a = int( floor( f ) );
-  int b = min( a + 1, int( uFrames ) - 1 );
+  int a = int( floor( uFrame ) );
+  int b = min( a + 1, textureSize( uMotion, 0 ).x - 1 );
   int row = int( aStone + 0.5 ) * 2;
-  float k = fract( f );
+  float k = fract( uFrame );
   stoneAt = mix( texelFetch( uMotion, ivec2( a, row ), 0 ).xyz, texelFetch( uMotion, ivec2( b, row ), 0 ).xyz, k );
   stoneTurn = normalize( mix( texelFetch( uMotion, ivec2( a, row + 1 ), 0 ), texelFetch( uMotion, ivec2( b, row + 1 ), 0 ), k ) );
+  // each blow from behind drives the middle of the wall out a little more, before it bursts
+  vec2 off = aCentre.zy - uHit;
+  float blows = 0.35 * smoothstep( 0.03, 0.05, uWall ) + 0.3 * smoothstep( 0.17, 0.19, uWall ) + 0.35 * smoothstep( 0.31, 0.33, uWall );
+  float bulge = - 0.03 * blows * exp( - dot( off, off ) * 0.75 ) * ( 1.0 - smoothstep( 0.5, 0.56, uWall ) );
+  if ( aDrop > 0.0 ) {
+    // plaster that comes off: it slides down the wall, tips over, and lies where the texture says
+    float t = max( uWall - aDrop, 0.0 ) * 7.5;
+    float y = max( aCentre.y - 4.905 * t * t, stoneAt.y );
+    float down = clamp( ( aCentre.y - y ) / max( aCentre.y - stoneAt.y, 0.01 ), 0.0, 1.0 );
+    stoneTurn = normalize( mix( vec4( 0.0, 0.0, 0.0, 1.0 ), stoneTurn, smoothstep( 0.15, 1.0, down ) ) );
+    stoneAt = vec3( mix( aCentre.x + bulge, stoneAt.x, sqrt( down ) ), y, mix( aCentre.z, stoneAt.z, down ) );
+  } else {
+    stoneAt.x += bulge;
+  }
 }
 `;
 const WALL_NORMAL = /* glsl */ `
 #include <beginnormal_vertex>
 stoneNow();
-// while the wall is whole everything counts as its face, so a pixel that falls between two stones does not show
+// while the wall is whole everything counts as its face, so a pixel that falls between two pieces does not show
 objectNormal = uWall > 0.0 ? turnBy( objectNormal, stoneTurn ) : vec3( - 1.0, 0.0, 0.0 );
 `;
 const WALL_POSITION = /* glsl */ `
 #include <begin_vertex>
-{
-  vec3 r = fract( sin( aStone * vec3( 12.99, 78.23, 37.72 ) ) * 4375.5 ) - 0.5;
-  // once its joints are open a stone sits a few millimetres out of line
-  float loose = smoothstep( 0.12, 0.5, uWall );
-  if ( uWall > 0.0 ) transformed = turnBy( position - aCentre, stoneTurn ) + stoneAt + r * vec3( 0.022, 0.004, 0.004 ) * loose;
-  // the broken stones crumble where they lie, under the dust; the few that stay have aTint.a = 1
-  vCrumble = ( 1.0 - aTint.a ) * uRubble;
-  transformed.y -= smoothstep( 0.25 + r.x * 0.4, 1.0 + r.x * 0.0, vCrumble ) * 0.75;
-}
+if ( uWall > 0.0 ) transformed = turnBy( position - aCentre, stoneTurn ) + stoneAt;
+// the name's inlay falls out of the stones that will be written on (rows 1 to 7)
+vInlay = 1.0 - step( 0.5, aStone ) * step( aStone, 7.5 ) * smoothstep( 0.52, 0.7, uWall );
 vJoint = aJoint;
 vTint = aTint;
 vRest = position;
@@ -415,10 +466,10 @@ uniform float uName;
 uniform sampler2D uMask;
 uniform sampler2D uGlow;
 uniform vec2 uWallSize;
-varying vec2 vJoint;
-varying vec4 vTint;
+varying vec3 vJoint;
+varying vec3 vTint;
 varying vec3 vRest;
-varying float vCrumble;
+varying float vInlay;
 `;
 const WALL_COLOR = /* glsl */ `
 float chipN = 0.5;
@@ -427,26 +478,30 @@ if ( uWall > 0.0 || vJoint.x < 0.0 ) { // (nothing of this shows while the wall 
   chipN = archNoise( vRest * 34.0 );
   fineN = archNoise( vRest * 140.0 );
 }
-if ( vCrumble > 0.0 && chipN * 0.55 + fineN * 0.45 < vCrumble * 1.15 - 0.2 ) discard;
 float letters = 0.0;
 if ( vJoint.x >= 0.0 ) {
   vec2 face = vec2( vRest.z / uWallSize.x + 0.5, vRest.y / uWallSize.y );
-  letters = texture2D( uMask, face ).a;
-  // the joint opens: first a hairline, then a gap, with the plaster flaked off along it
+  letters = texture2D( uMask, face ).a * vInlay;
+  // a crack: a black gap of uneven width, its lip chipped down to the coarse coat under the paint
+  // (a negative width: the edge of a piece that flies, where nothing is left to be a gap once it has gone)
   float since = uWall - vJoint.y;
-  float open = smoothstep( 0.0, 0.03, since );
-  float gap = open * ( 0.0016 + 0.0055 * smoothstep( 0.0, 0.2, since ) ) * ( 0.5 + chipN );
+  float wide = abs( vJoint.z ) * ( 0.4 + 0.6 * vInlay );
+  float open = smoothstep( 0.0, 0.02, since ) * step( 0.001, wide );
+  float gap = open * wide * ( 0.003 + 0.0065 * smoothstep( 0.0, 0.2, since ) ) * ( 0.25 + 1.5 * chipN * chipN );
+  gap *= 1.0 - step( vJoint.z, - 0.001 ) * smoothstep( 0.5, 0.52, uWall );
   float w = fwidth( vJoint.x );
-  float line = open * ( 1.0 - smoothstep( gap, gap + max( w, 0.0008 ), vJoint.x ) );
-  float flake = open * ( 1.0 - smoothstep( 0.0, 0.012 + 0.05 * smoothstep( 0.0, 0.3, since ), vJoint.x + ( chipN - 0.62 ) * 0.09 ) );
-  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.23, 0.2, 0.175 ) * ( 0.6 + 0.8 * fineN ), flake );
-  letters *= 1.0 - flake;
+  float line = open * step( 0.00001, gap ) * min( 1.0, gap / max( w, 0.0001 ) + 0.25 ) * ( 1.0 - smoothstep( gap, gap + max( w, 0.0008 ), vJoint.x ) );
+  float lip = open * ( 1.0 - smoothstep( 0.0, 0.01, vJoint.x - gap - 0.05 * wide * max( chipN - 0.52, 0.0 ) * smoothstep( 0.0, 0.1, since ) ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vTint * ( 0.7 + 0.6 * fineN ), lip * 0.85 );
+  diffuseColor.rgb *= mix( 0.56 + 0.26 * archNoise( vRest * 13.0 ) + 0.2 * chipN + 0.07 * fineN, 1.0, vInlay );
+  letters *= 1.0 - lip;
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.42, 0.27, 0.12 ), letters );
   diffuseColor.rgb *= 1.0 - 0.97 * line;
   letters *= 1.0 - line;
 } else if ( uWall > 0.0 ) {
-  // the break: bare concrete, coarse and darker than the plaster
-  diffuseColor.rgb = vTint.rgb * ( 0.5 + 0.75 * chipN ) * ( 0.75 + 0.5 * fineN );
+  // behind the plaster: concrete blocks in their mortar; inside a break everything is coarse
+  float seam = 1.0 - smoothstep( 0.006, 0.011, - 1.0 - vJoint.x + ( chipN - 0.5 ) * 0.006 );
+  diffuseColor.rgb = mix( vTint * ( 0.6 + 0.6 * chipN ), vec3( 0.4, 0.37, 0.32 ), seam * 0.75 ) * ( 0.75 + 0.5 * fineN );
 }
 `;
 const WALL_ROUGH = /* glsl */ `
@@ -509,7 +564,7 @@ export function makeArch<T extends THREE.MeshStandardMaterial>(material: T, opts
         .replace("#include <emissivemap_fragment>", WALL_GLOW);
     }
   };
-  const key = `arch-${opts.fabric ? "fabric-" : ""}${opts.figure ? `sand-${opts.figure.baked}-` : ""}${opts.wall ? "wall-" : ""}5`;
+  const key = `arch-${opts.fabric ? "fabric-" : ""}${opts.figure ? `sand-${opts.figure.baked}-` : ""}${opts.wall ? "wall-" : ""}13`;
   material.customProgramCacheKey = () => key;
   material.userData.arch = local;
   return material;
@@ -585,11 +640,22 @@ export function packLights(camera: THREE.Camera) {
   }
 }
 
-/** Where the torches are: the x of every pair (no point in reach of more than three), and what they share. */
+/** Where the torches are: the x of every place (no point in reach of more than two), and what they share. */
 export function setTorches(xs: readonly number[], y: number, z: number, range: number, fire: readonly [number, number, number], intensity: number) {
   xs.forEach((x, i) => archUniforms.uTorches.value[i].set(x, 0, 0, 0));
   archUniforms.uTorchAt.value.set(y, z, range);
   archUniforms.uFire.value.set(...fire).multiplyScalar(intensity);
+}
+/** The calling lines: `xs` of the three arches and the window, and the levels of all four. */
+export function setCue(xs: readonly number[], color: readonly [number, number, number], levels: ArrayLike<number>, strength: number) {
+  let on = false;
+  for (let i = 0; i < 4; i++) {
+    const level = levels[i] < 0.004 ? 0 : levels[i];
+    on ||= level > 0;
+    archUniforms.uCue.value[i].set(xs[i], level * strength, 0, 0);
+  }
+  archUniforms.uCueColor.value.set(...color);
+  archUniforms.uCueOn.value = on;
 }
 export function setTorchLevel(pair: number, right: boolean, level: number) {
   archUniforms.uTorches.value[pair].setComponent(right ? 2 : 1, level);

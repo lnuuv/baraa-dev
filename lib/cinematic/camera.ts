@@ -21,9 +21,23 @@ export interface CameraSample {
   pitch: number;
   fov: number;
   shiftX: number;
+  /** The same for the Arabic page, whose words stand on the other side. */
+  shiftXArabic: number;
+  /** And for upright screens. */
+  shiftXUpright: number;
   shiftY: number;
   /** How much narrow screens open the lens up (0 = not at all). */
   wide: number;
+}
+
+/** Screens narrower than this get a wider lens, so the subject still fits across. */
+const REF_ASPECT = 16 / 9;
+
+/** The vertical lens angle on a screen of this shape: narrow ones keep most of the horizontal framing (fully would distort a wide shot). */
+export function lensFor(fov: number, wide: number, aspect: number) {
+  if (aspect >= REF_ASPECT) return fov;
+  const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(fov) / 2) * Math.pow(REF_ASPECT / aspect, 0.65 * wide));
+  return Math.min(80, THREE.MathUtils.radToDeg(half * 2));
 }
 
 /** Fritsch–Carlson monotone cubic interpolation through (xs[i], ys[i]); xs strictly increasing. */
@@ -110,6 +124,8 @@ export function buildCameraTrack(shots: readonly Shot[] = SHOTS) {
   // the lens is interpolated in log space, so a long lens opens as evenly as a wide one
   const fovAt = monotone(ks, shots.map((s) => Math.log(s.fov)));
   const shiftXAt = monotone(ks, shots.map((s) => s.shift?.[0] ?? 0));
+  const shiftXArabicAt = monotone(ks, shots.map((s) => s.shift?.[2] ?? -(s.shift?.[0] ?? 0)));
+  const shiftXUprightAt = monotone(ks, shots.map((s) => s.shift?.[3] ?? 0));
   const shiftYAt = monotone(ks, shots.map((s) => s.shift?.[1] ?? 0));
   const wideAt = monotone(ks, shots.map((s) => s.wide ?? 1));
 
@@ -162,7 +178,7 @@ export function buildCameraTrack(shots: readonly Shot[] = SHOTS) {
     return time <= 0 ? 0 : n - 1;
   };
 
-  const out: CameraSample = { pos: new THREE.Vector3(), yaw: 0, pitch: 0, fov: shots[0].fov, shiftX: 0, shiftY: 0, wide: 1 };
+  const out: CameraSample = { pos: new THREE.Vector3(), yaw: 0, pitch: 0, fov: shots[0].fov, shiftX: 0, shiftXArabic: 0, shiftXUpright: 0, shiftY: 0, wide: 1 };
   /** The camera at a timeline time. Reuses one object: read it, do not keep it. */
   const sample = (time: number): CameraSample => {
     const k = THREE.MathUtils.clamp(kAt(time), 0, n - 1);
@@ -173,6 +189,8 @@ export function buildCameraTrack(shots: readonly Shot[] = SHOTS) {
     out.pitch = pitchAt(k);
     out.fov = Math.exp(fovAt(k));
     out.shiftX = shiftXAt(k);
+    out.shiftXArabic = shiftXArabicAt(k);
+    out.shiftXUpright = shiftXUprightAt(k);
     out.shiftY = shiftYAt(k);
     out.wide = wideAt(k);
     return out;

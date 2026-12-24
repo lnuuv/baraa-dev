@@ -7,8 +7,8 @@ import { arch } from "../../materials/arch";
 import { glowMaterial, type Library } from "../../materials/library";
 import { TILE } from "../../materials/textures";
 
-/** z of the pavement edges. Beyond the road lies the square, and at its far side the buildings. */
-export const KERB = { near: 7.4, far: 14.6 } as const;
+/** z of the pavement edges. Beyond the road lies a paved forecourt, and behind it the buildings. */
+export const KERB = { near: 5.2, far: 9.6 } as const;
 
 /** Half the width that stays free for the featured building, and for the way to its door. */
 const PLOT = 10.4;
@@ -35,12 +35,13 @@ function washTexture() {
 }
 
 /**
- * A square in the new part of Amman outside a corridor window: pavement, a road, then a wide paved
- * court with lines of light in the ground, trees, benches and lamps, and on its far side the building
- * the window is about, between two calm, softly lit neighbours. The way from the glass to the door is
- * open, so the building is first seen small and whole, and the lens has somewhere to go.
+ * A street in the new part of Amman outside a corridor window: pavement, a road, then a paved
+ * forecourt with lines of light in the ground, and right behind it the building the window is about,
+ * between two neighbours that sleep. It is late: whatever light there is comes from that building.
+ * With `blackout` not one window is lit anywhere, and the lamps are out.
  */
-export function buildStreet(kit: Kit, lib: Library, cx: number, zone: number, seed: number, details: boolean) {
+export function buildStreet(kit: Kit, lib: Library, cx: number, zone: number, seed: number, details: boolean, blackout = false) {
+  const lamp = blackout ? 0.12 : 1;
   const { z0, z1, half, front } = STREET;
   const r = rng(seed);
   const paving = lib.surface("paving", zone, { color: "#a29683", macro: 0.3, aoStrength: 1, envMapIntensity: 1.3 });
@@ -58,28 +59,26 @@ export function buildStreet(kit: Kit, lib: Library, cx: number, zone: number, se
   for (let z = KERB.near + 0.6; z < KERB.far - 0.4; z += 0.95) dashes.push(cbox(cx, -0.126, z, 3.4, 0.01, 0.48));
   kit.boxes(dashes, lib.plain(zone, { color: "#a8a298", roughness: 0.8, metalness: 0 }, { macro: 0.5 }));
 
-  /* ------------------------------------------------ the square: two lines of light lead to the door */
+  /* ------------------------------------------------ the forecourt: two lines of light lead to the door */
   const lines: Box[] = [];
-  for (const s of [-1, 1]) for (let z = KERB.far + 1.6; z < front - 5; z += 3) lines.push({ min: [cx + s * 5.2 - 0.03, 0.001, z], max: [cx + s * 5.2 + 0.03, 0.008, z + 2.2] });
-  kit.boxes(lines, kit.own(glowMaterial("#ffc184", 1.7)));
+  for (const s of [-1, 1]) for (let z = KERB.far + 0.9; z < front - 5; z += 2.6) lines.push({ min: [cx + s * 5.2 - 0.03, 0.001, z], max: [cx + s * 5.2 + 0.03, 0.008, z + 2.2] });
+  kit.boxes(lines, kit.own(glowMaterial("#ffc184", 0.42 * lamp)));
   // bands of darker stone across the court
   const bands: Box[] = [];
-  for (let z = KERB.far + 4; z < front - 3; z += 6) bands.push({ min: [cx - 16, 0.0005, z], max: [cx + 16, 0.003, z + 0.6] });
+  for (let z = KERB.far + 1.8; z < front - 3; z += 3.2) bands.push({ min: [cx - 16, 0.0005, z], max: [cx + 16, 0.003, z + 0.6] });
   kit.boxes(bands, lib.surface("limestone", zone, { color: "#5f574d", aoStrength: 1 }), TILE.limestone);
-  // long stone benches with trees behind them, on both sides
-  const benches: Box[] = [];
+  // a tree in a long stone planter at each side, where the forecourt meets the neighbours
+  const planters: Box[] = [];
   const under: Box[] = [];
-  for (const s of [-1, 1])
-    for (const z of [21, 30]) {
-      const x = cx + s * 8.2;
-      benches.push(cbox(x, 0.4, z, 0.6, 0.1, 4.4), cbox(x + s * 1.2, 0.3, z, 1.3, 0.6, 4.8));
-      under.push(cbox(x, 0.32, z, 0.3, 0.02, 4.2));
-    }
-  kit.boxes(benches, kerb, TILE.limestone);
-  kit.boxes(under, kit.own(glowMaterial("#ffb978", 2.4)));
-  trees(kit, lib, zone, [-1, 1].flatMap((s) => (details ? [19.8, 22.4, 28.8, 31.4] : [21, 30]).map((z): [number, number, number] => [cx + s * 9.4, z, 0.95 + r() * 0.25])), 0.6);
+  for (const s of [-1, 1]) {
+    planters.push(cbox(cx + s * 11.7, 0.3, 14.9, 1.3, 0.6, 4.4));
+    under.push(cbox(cx + s * 11.0, 0.05, 14.9, 0.06, 0.04, 4.2));
+  }
+  kit.boxes(planters, kerb, TILE.limestone);
+  kit.boxes(under, kit.own(glowMaterial("#ffb978", 0.4 * lamp)));
+  trees(kit, lib, zone, [-1, 1].flatMap((s) => (details ? [13.6, 16.1] : [14.9]).map((z): [number, number, number] => [cx + s * 11.7, z, 0.95 + r() * 0.25])), 0.6);
 
-  /* ------------------------------------------------ the neighbours: contemporary, lit, without a word on them */
+  /* ------------------------------------------------ the neighbours: contemporary, asleep, without a word on them */
   const wash = kit.own(washTexture());
   const wall = (tint: string, light: number) => {
     const m = lib.get("limestone");
@@ -100,10 +99,8 @@ export function buildStreet(kit: Kit, lib: Library, cx: number, zone: number, se
   const slabs: Box[] = [];
   const FLOOR = 3.5;
   const blocks = [
-    { a: -41, b: -25.4, z: front - 3 + r(), floors: 5, tint: "#a89880", light: 0.05 },
-    { a: -24.8, b: -PLOT - 0.8, z: front + 0.6, floors: 4, tint: "#cbbca3", light: 0.075 },
-    { a: PLOT + 0.8, b: 24.4, z: front + 0.6, floors: 5, tint: "#b9ab97", light: 0.075 },
-    { a: 25, b: 41, z: front - 2.4 - r(), floors: 4, tint: "#a19079", light: 0.05 },
+    { a: -24.8, b: -PLOT - 0.8, z: front + 0.6, floors: 4, tint: "#cbbca3", light: 0.009 },
+    { a: PLOT + 0.8, b: 24.4, z: front + 0.6, floors: 5, tint: "#b9ab97", light: 0.009 },
   ];
   blocks.forEach((b) => {
     const h = b.floors * FLOOR + 1.1;
@@ -117,13 +114,13 @@ export function buildStreet(kit: Kit, lib: Library, cx: number, zone: number, se
     const step = (b0 - a0) / bays;
     for (let i = 0; i < bays; i++) {
       const x = a0 + step * (i + 0.5);
-      // street level: lit shop windows behind slim frames
-      (r() < 0.72 ? shops : dark).push({ min: [x - step * 0.43, 0.3, b.z - 0.03], max: [x + step * 0.43, 3.05, b.z + 0.02] });
+      // street level: shops behind slim frames, nearly all of them closed for the night
+      (r() < 0.2 && !blackout ? shops : dark).push({ min: [x - step * 0.43, 0.3, b.z - 0.03], max: [x + step * 0.43, 3.05, b.z + 0.02] });
       metals.push(cbox(x - step * 0.45, 1.65, b.z - 0.05, 0.07, 2.9, 0.1), cbox(x, 1.65, b.z - 0.05, 0.05, 2.75, 0.08));
       for (let f = 1; f < b.floors; f++) {
         const y = f * FLOOR + 0.75;
-        const roll = r();
-        (roll < 0.3 ? warm : roll < 0.52 ? dim : dark).push({ min: [x - step * 0.34, y, b.z - 0.02], max: [x + step * 0.34, y + 2.2, b.z + 0.05] });
+        const roll = blackout ? 1 : r();
+        (roll < 0.07 ? warm : roll < 0.24 ? dim : dark).push({ min: [x - step * 0.34, y, b.z - 0.02], max: [x + step * 0.34, y + 2.2, b.z + 0.05] });
         metals.push(cbox(x, y + 1.1, b.z - 0.04, 0.05, 2.2, 0.06));
         if ((i + f) % 2 === 0) {
           // a balcony with a glass front
@@ -136,34 +133,34 @@ export function buildStreet(kit: Kit, lib: Library, cx: number, zone: number, se
   kit.boxes(slabs, lib.surface("plaster", zone, { color: "#8f8577", aoStrength: 1 }), TILE.plaster);
   kit.boxes(metals, metal);
   kit.boxes(dark, pane);
-  if (warm.length) kit.boxes(warm, kit.own(glowMaterial("#ffc78c", 0.62)));
-  if (dim.length) kit.boxes(dim, kit.own(glowMaterial("#e8b684", 0.2)));
-  if (shops.length) kit.boxes(shops, kit.own(glowMaterial("#ffd3a0", 0.55)));
+  if (warm.length) kit.boxes(warm, kit.own(glowMaterial("#ffb877", 0.2)));
+  if (dim.length) kit.boxes(dim, kit.own(glowMaterial("#d79a63", 0.045)));
+  if (shops.length) kit.boxes(shops, kit.own(glowMaterial("#ffc089", 0.06)));
 
   // the city goes on behind them, drawn with its own facades
   const back = [];
-  for (let x = x0 - 24; x < x1 + 24; x += 10 + r() * 4) {
+  for (let x = x0 - 8; x < x1 + 8; x += 10 + r() * 4) {
     const w = 9 + r() * 5;
     const h = 20 + r() * 17;
-    const z = front + 22 + r() * 14;
-    const v = 0.95 + r() * 0.35;
-    back.push({ box: { min: [x, 0, z], max: [x + w, h, z + 10] } as Box, lit: 0.24 + r() * 0.2, seed: r() * 900, tint: [0.5 * v, 0.46 * v, 0.4 * v] as [number, number, number] });
+    const z = front + 19 + r() * 12;
+    const v = 0.3 + r() * 0.12;
+    back.push({ box: { min: [x, 0, z], max: [x + w, h, z + 10] } as Box, lit: blackout ? 0 : 0.03 + r() * 0.05, seed: r() * 900, tint: [0.5 * v, 0.46 * v, 0.4 * v] as [number, number, number] });
   }
   const skyline = facade(back);
   kit.own(skyline.geometry);
   kit.own(skyline.material as THREE.Material);
   kit.add(skyline);
 
-  /* ------------------------------------------------ slender lamps around the square */
+  /* ------------------------------------------------ slender lamps beside the forecourt */
   const poles: THREE.BufferGeometry[] = [];
   const bulbs: Box[] = [];
-  for (const lx of [cx - 12.6, cx + 12.6])
-    for (const lz of [KERB.far + 1, 26, 37]) {
+  for (const lx of [cx - 10.6, cx + 10.6])
+    for (const lz of [12.2]) {
       poles.push(cylinderAt(lx, 0, lz, 0.05, 0.07, 6.2, 10), tubeBetween([lx, 6.15, lz], [lx + (lx > cx ? -1.1 : 1.1), 6.15, lz], 0.04, 8));
       bulbs.push(cbox(lx + (lx > cx ? -0.75 : 0.75), 6.1, lz, 0.8, 0.04, 0.16));
     }
   kit.mesh(merge(poles), metal);
-  kit.boxes(bulbs, kit.own(glowMaterial("#ffd2a0", 7)));
+  kit.boxes(bulbs, kit.own(glowMaterial("#ffb06a", 0.5 * lamp)));
 }
 
 /** Clipped round trees (the kind that lines Amman's courtyards), all in one draw call per material. */

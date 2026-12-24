@@ -13,7 +13,7 @@ import { imageTexture, trees } from "./street";
  * on oak-lined eaves, a wall of glass, and above it a second storey behind slim limestone fins with
  * warm light between them. Its name stands on the roof's edge in letters that glow. Inside, long lit
  * shelves, a marble counter and a chilled wall hold the things it sells (milk, cheese, olives, jars).
- * (Local coordinates: z = 0 is the shopfront, negative z the square in front of it.)
+ * (Local coordinates: z = 0 is the shopfront, negative z the pavement in front of it.)
  */
 export function buildDairy(kit: Kit, lib: Library, cx: number, arabic: boolean, details: boolean) {
   const Z = ZONE.dairy;
@@ -51,9 +51,9 @@ export function buildDairy(kit: Kit, lib: Library, cx: number, arabic: boolean, 
   /* ------------------------------------------------ the floating roof, lined with oak, light in its edge */
   kit.boxes([{ min: [cx - W - 1.2, H + 0.06, -3.4], max: [cx + W + 1.2, H + 1.3, D] }], white, TILE.plaster);
   kit.boxes([{ min: [cx - W - 1.1, H, -3.3], max: [cx + W + 1.1, H + 0.06, 0] }], oak, TILE.oak);
-  const slot = kit.own(glowMaterial("#ffc98e", 3.2));
+  const slot = kit.own(glowMaterial("#ffb873", 0.9));
   kit.boxes([{ min: [cx - W - 1.0, H - 0.012, -3.2], max: [cx + W + 1.0, H, -3.12] }, { min: [cx - W + 0.6, H - 0.012, -0.32], max: [cx + W - 0.6, H, -0.26] }], slot);
-  const spots = kit.own(glowMaterial("#ffe0b8", 9));
+  const spots = kit.own(glowMaterial("#ffd3a0", 3.2));
   const discs: THREE.BufferGeometry[] = [];
   for (let x = -7.2; x <= 7.3; x += 1.8) discs.push(new THREE.CircleGeometry(0.075, 16).rotateX(Math.PI / 2).translate(cx + x, H - 0.004, -1.7));
   kit.mesh(merge(discs), spots, { receive: false });
@@ -67,8 +67,8 @@ export function buildDairy(kit: Kit, lib: Library, cx: number, arabic: boolean, 
   const fins: Box[] = [];
   for (let x = -6.35; x <= 7.25; x += 0.56) fins.push(cbox(cx + x, (y0 + y1) / 2, -0.55, 0.12, y1 - y0, 0.62));
   kit.boxes(fins, stone, TILE.limestone);
-  const rooms = kit.own(glowMaterial("#ffbd7c", 0.85));
-  const night = kit.own(glowMaterial("#c98a55", 0.3));
+  const rooms = kit.own(glowMaterial("#ffa860", 0.05));
+  const night = kit.own(glowMaterial("#c98a55", 0.012));
   const at = (a: number, b: number): Box => ({ min: [cx + a, y0 + 0.1, 0.55], max: [cx + b, y1 - 0.1, 0.6] });
   kit.boxes([at(-6.2, -2.2), at(1.5, 5)], rooms);
   kit.boxes([at(-2.1, 1.4), at(5.1, 7)], night);
@@ -87,8 +87,8 @@ export function buildDairy(kit: Kit, lib: Library, cx: number, arabic: boolean, 
   kit.own(mask);
   kit.own(glow);
   // white roof edge: the letters are green by day-light and lit from within at night
-  const halo = kit.own(glowMaterial("#ffb469", 1.1, glow, true));
-  const sign = kit.own(glowMaterial("#fff1d8", 3.1, mask, true));
+  const halo = kit.own(glowMaterial("#ffb469", 0.75, glow, true));
+  const sign = kit.own(glowMaterial("#ffe9c6", 1.9, mask, true));
   kit.boxes([{ min: [cx - 5.6, H + 0.14, -3.46], max: [cx + 5.6, H + 1.22, -3.4] }], green);
   kit.plane([cx, H + 0.68, -3.475], [10.6, 1.32], "-z", halo).renderOrder = 1;
   kit.plane([cx, H + 0.68, -3.5], [10.6, 1.32], "-z", sign).renderOrder = 2;
@@ -107,10 +107,10 @@ export function buildDairy(kit: Kit, lib: Library, cx: number, arabic: boolean, 
   }
   for (let x = -7.4; x <= 3.3; x += 2.12) shelf.push(cbox(cx + x, 1.6, D - 0.66, 0.05, 3.1, 0.6));
   kit.boxes(shelf, oak, TILE.oak);
-  const shelfLight = kit.own(glowMaterial("#ffd9a6", 3.4));
+  const shelfLight = kit.own(glowMaterial("#ffc888", 1.7));
   kit.boxes(glowLine, shelfLight);
   // the chilled wall: cool white behind glass doors
-  const cold = kit.own(glowMaterial("#dcebff", 0.95));
+  const cold = kit.own(glowMaterial("#cfe2ff", 0.26));
   kit.plane([cx + 5.45, 1.55, D - 0.44], [3.9, 2.7], "-z", cold);
   const cooler: Box[] = [];
   for (let i = 0; i <= 4; i++) cooler.push(cbox(cx + 3.5 + i * 0.975, 1.55, D - 1.0, 0.05, 2.8, 0.08));
@@ -120,7 +120,7 @@ export function buildDairy(kit: Kit, lib: Library, cx: number, arabic: boolean, 
   // the counter: a marble top on green, with a chilled glass case
   kit.boxes([{ min: [cx - 5.2, 0.16, 3.1], max: [cx + 1.2, 1.02, 4.1] }], green);
   kit.boxes([{ min: [cx - 5.3, 1.02, 3.0], max: [cx + 1.3, 1.08, 4.2] }], marble, TILE.limestone);
-  const case_ = kit.own(glowMaterial("#fff0d6", 1.0));
+  const case_ = kit.own(glowMaterial("#ffe2ba", 0.3));
   kit.plane([cx - 2, 0.62, 3.09], [6.0, 0.62], "-z", case_);
   const ribs: Box[] = [];
   for (let x = -5.1; x <= 1.2; x += 0.9) ribs.push(cbox(cx + x, 0.6, 3.06, 0.05, 0.84, 0.05));
@@ -181,11 +181,11 @@ export function buildDairy(kit: Kit, lib: Library, cx: number, arabic: boolean, 
     globes.push(new THREE.SphereGeometry(0.15, 20, 14).translate(x, 2.74, 3.6));
   }
   kit.mesh(merge(cords), bronze);
-  const bulbs = kit.own(glowMaterial("#ffd49c", 5));
+  const bulbs = kit.own(glowMaterial("#ffc27e", 3));
   kit.mesh(merge(globes), bulbs, { receive: false });
 
   /* ------------------------------------------------ the terrace: the project's artwork, trees, churns, crates */
-  const art = kit.own(glowMaterial("#ffffff", 1.15, imageTexture(kit, "/projects/marj-al-hamam.jpg")));
+  const art = kit.own(glowMaterial("#ffffff", 0.34, imageTexture(kit, "/projects/marj-al-hamam.jpg")));
   const totem = new THREE.Group();
   const frame = new THREE.Mesh(kit.own(boxGeometry(cbox(0, 1.75, 0, 2.5, 3.0, 0.22))), green);
   const face = new THREE.Mesh(kit.own(new THREE.PlaneGeometry(2.24, 2.24)), art);

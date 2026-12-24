@@ -24,7 +24,9 @@ void main() {
   float fin = abs( fract( vUv.x * 74.0 ) - 0.5 );
   c *= 0.12 + 0.88 * smoothstep( 0.42, 0.22, fin );
   c *= 0.85 + 0.15 * smoothstep( 0.5, 0.2, abs( fract( vUv.y * 48.0 ) - 0.5 ) );
-  gl_FragColor = vec4( c * 1.7 * uLevel, 1.0 );
+  // it is late: the light only drifts across it here and there
+  c *= 0.05 + 0.95 * smoothstep( 0.15, 1.0, 0.5 + 0.5 * sin( p.x * 1.1 - t * 1.4 + b * 0.6 ) );
+  gl_FragColor = vec4( c * 0.36 * uLevel, 1.0 );
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -51,7 +53,7 @@ function initials() {
  * three dark storeys pushed over one another like stacked boxes. At street level a studio behind a wall
  * of glass, with the project's own artwork on a large display; above it a floor of glass where people
  * work late; and wrapped around the top a facade of moving light. The initials stand by a black pool.
- * (Local coordinates: z = 0 is the glass at street level, negative z the square in front of it.)
+ * (Local coordinates: z = 0 is the glass at street level, negative z the pavement in front of it.)
  */
 export function buildAgency(kit: Kit, lib: Library, cx: number) {
   const Z = ZONE.agency;
@@ -72,8 +74,14 @@ export function buildAgency(kit: Kit, lib: Library, cx: number) {
     ],
     black
   );
-  kit.boxes([{ min: [pool.x0, -0.2, pool.z0], max: [pool.x1, 0.07, pool.z1] }], lib.plain(Z, { color: "#020204", roughness: 0.03, metalness: 0, envMapIntensity: 1.8 }, { macro: 0, macroRough: 0.02 }));
-  const edge = kit.own(glowMaterial("#8b5cff", 2.6));
+  // still water, seen from low across the road: it shows the lit front above it, brightest at the far edge
+  const water = kit.own(glowMaterial("#ffffff", 1));
+  water.vertexColors = true;
+  const sheet = new THREE.PlaneGeometry(pool.x1 - pool.x0, pool.z1 - pool.z0).rotateX(-Math.PI / 2).translate((pool.x0 + pool.x1) / 2, 0.07, (pool.z0 + pool.z1) / 2);
+  const tint = Array.from({ length: 4 }, (_, i) => (sheet.attributes.position.getZ(i) > (pool.z0 + pool.z1) / 2 ? [0.04, 0.018, 0.09] : [0.006, 0.003, 0.018]));
+  sheet.setAttribute("color", new THREE.Float32BufferAttribute(tint.flat(), 3));
+  kit.mesh(sheet, water, { receive: false });
+  const edge = kit.own(glowMaterial("#8b5cff", 1.1));
   kit.boxes([{ min: [cx - 8.6, 0.05, -3.225], max: [cx + 8.6, 0.085, -3.2] }, { min: [pool.x0 - k, 0.03, pool.z0 - k - 0.02], max: [pool.x1 + k, 0.055, pool.z0 - k] }], edge);
 
   /* ------------------------------------------------ street level: the studio */
@@ -109,12 +117,13 @@ export function buildAgency(kit: Kit, lib: Library, cx: number) {
   for (let x = f1.x0 + 1.63; x < f1.x1 - 0.5; x += 1.63) bars.push(cbox(x, (f1.y0 + f1.y1) / 2, f1.z0 + 0.36, 0.05, f1.y1 - f1.y0 - 0.7, 0.1));
   kit.boxes(bars, black);
   // the rooms behind it: pale walls and long lines of light
-  const room = kit.own(glowMaterial("#c3b2ff", 0.8, interiorTexture(kit, 12, 5)));
+  const room = kit.own(glowMaterial("#8d6cff", 0.07, interiorTexture(kit, 12, 5)));
   kit.plane([(f1.x0 + f1.x1) / 2, (f1.y0 + f1.y1) / 2, 2.6], [f1.x1 - f1.x0 - 0.7, f1.y1 - f1.y0 - 0.7], "-z", room);
-  const strips = kit.own(glowMaterial("#efe8ff", 4.2));
+  const strips = kit.own(glowMaterial("#b79aff", 1.5));
+  const asleep = kit.own(glowMaterial("#8d6cff", 0.22));
   const tubes: Box[] = [];
   for (const z of [-1.1, 0.7]) for (let x = f1.x0 + 1.2; x < f1.x1 - 2; x += 3.3) tubes.push(cbox(x + 1.1, f1.y1 - 0.5, z, 2.4, 0.04, 0.07));
-  kit.boxes(tubes, strips);
+  kit.boxes(tubes, asleep);
 
   /* ------------------------------------------------ the top: a dark volume wrapped in moving light */
   const f2 = { x0: cx - 7.2, x1: cx + 9.2, z0: -1.5, y0: f1.y1, y1: f1.y1 + 4.6 };
@@ -136,20 +145,20 @@ export function buildAgency(kit: Kit, lib: Library, cx: number) {
   const { mask, glow } = letterTextures(name, 1536, 224, 0.09);
   kit.own(mask);
   kit.own(glow);
-  const sign = kit.own(glowMaterial("#ffffff", 3.4, mask, true));
-  const halo = kit.own(glowMaterial("#c06bff", 1.3, glow, true));
+  const sign = kit.own(glowMaterial("#ffffff", 2, mask, true));
+  const halo = kit.own(glowMaterial("#c06bff", 1, glow, true));
   const board = cbox(cx + 0.9, f2.y0 + 2.4, f2.z0 - 0.12, 9.8, 1.9, 0.12);
   kit.boxes([board], black);
   kit.plane([cx + 0.9, f2.y0 + 2.4, f2.z0 - 0.19], [9.6, 1.4], "-z", halo).renderOrder = 1;
   kit.plane([cx + 0.9, f2.y0 + 2.4, f2.z0 - 0.21], [9.6, 1.4], "-z", sign).renderOrder = 2;
   const small = kit.own(signTexture([{ text: "AM AGENCY", font: FONT.display, size: 0.6, y: 0.72, weight: 700, tracking: "30px" }], { w: 1024, h: 160, color: "#ffffff" }));
-  const door = kit.own(glowMaterial("#f4d8ff", 2.2, small, true));
+  const door = kit.own(glowMaterial("#f4d8ff", 0.9, small, true));
   kit.plane([cx + 3.75, f1.y0 + 0.21, f1.z0 - 0.012], [3.4, 0.4], "-z", door);
 
   // the initials, standing beside the pool
   const { face, body } = initials();
   const letters = new THREE.Group();
-  const faceMat = kit.own(glowMaterial("#ff5cc0", 2.1));
+  const faceMat = kit.own(glowMaterial("#ff5cc0", 0.9));
   const faceMesh = new THREE.Mesh(kit.own(face), faceMat);
   faceMesh.position.z = 0.425;
   letters.add(new THREE.Mesh(kit.own(body), black), faceMesh);
@@ -159,7 +168,7 @@ export function buildAgency(kit: Kit, lib: Library, cx: number) {
   kit.add(letters);
 
   // soffit downlights
-  const dots = kit.own(glowMaterial("#dccfff", 8));
+  const dots = kit.own(glowMaterial("#c9b4ff", 2.6));
   const discs: THREE.BufferGeometry[] = [];
   for (let x = -7; x <= 6.6; x += 1.7) discs.push(new THREE.CircleGeometry(0.07, 16).rotateX(Math.PI / 2).translate(cx + x, H - 0.005, -1.4));
   kit.mesh(merge(discs), dots, { receive: false });
@@ -169,13 +178,13 @@ export function buildAgency(kit: Kit, lib: Library, cx: number) {
   kit.boxes([{ min: [cx - 7.5, H - 0.08, 0], max: [cx + 7.5, H, D - 0.3] }], black);
   kit.boxes([{ min: [cx - 7.5, 0.14, 7.2], max: [cx + 7.5, H - 0.08, 7.3] }], pale, TILE.plaster);
   // the display with the project's own artwork
-  const display = kit.own(glowMaterial("#ffffff", 1.25, imageTexture(kit, "/projects/am-agency.jpg")));
+  const display = kit.own(glowMaterial("#ffffff", 0.7, imageTexture(kit, "/projects/am-agency.jpg")));
   kit.boxes([cbox(cx - 0.6, 2.2, 3.35, 3.5, 3.5, 0.12)], black);
   kit.plane([cx - 0.6, 2.2, 3.28], [3.34, 3.34], "-z", display);
   // two photo backdrops with softboxes, a camera on its tripod: this is where the content is made
-  const sweep = kit.own(glowMaterial("#a77bff", 0.55));
+  const sweep = kit.own(glowMaterial("#7c4dff", 0.2));
   kit.plane([cx + 5.6, 2.1, 6.9], [2.9, 3.4], "-z", sweep);
-  const soft = kit.own(glowMaterial("#fff4ff", 3.2));
+  const soft = kit.own(glowMaterial("#d9b8ff", 0.45));
   const stands: THREE.BufferGeometry[] = [];
   for (const [x, z, a] of [[4.0, 4.4, 0.5], [7.0, 4.6, -0.5]] as const) {
     stands.push(cylinderAt(cx + x, 0.14, z, 0.025, 0.025, 2.4, 8));
@@ -185,7 +194,7 @@ export function buildAgency(kit: Kit, lib: Library, cx: number) {
   stands.push(cylinderAt(cx + 5.5, 0.14, 3.2, 0.02, 0.2, 1.35, 6));
   kit.mesh(merge(stands), black);
   kit.boxes([cbox(cx + 5.5, 1.6, 3.2, 0.2, 0.16, 0.34)], black);
-  const screens = kit.own(glowMaterial("#8b95e8", 0.95));
+  const screens = kit.own(glowMaterial("#7d86e8", 0.5));
   const desks: Box[] = [];
   const monitors: Box[] = [];
   const cases: Box[] = [];
@@ -210,7 +219,7 @@ export function buildAgency(kit: Kit, lib: Library, cx: number) {
     const v = 0.35 + 0.65 * world.p2;
     media.uniforms.uTime.value = world.clock;
     media.uniforms.uLevel.value = v;
-    for (const m of [faceMat, sign, halo, door, dots, screens, strips, edge, room, sweep, soft]) setGlow(m, v);
+    for (const m of [faceMat, sign, halo, door, dots, screens, strips, asleep, edge, room, sweep, soft, water]) setGlow(m, v);
     setGlow(display, 0.5 + 0.5 * world.p2);
   };
 }

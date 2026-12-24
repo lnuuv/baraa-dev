@@ -35,7 +35,7 @@ for (const view of new Set(wanted.map(key))) {
   await page.goto(`${origin}${path}?debug&view=film&quality=high`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__film?.world.stage >= 4 && window.__film.world.revealed, null, { timeout: 600000 });
   // the picture only: no words, no controls, no shade
-  await page.addStyleTag({ content: "body > *:not(main), .beat, .wall, .reel-skip, .reel-shade, .reel-fade { visibility: hidden !important } .beat *, .wall * { visibility: hidden !important }" });
+  await page.addStyleTag({ content: "body > *:not(main), .beat, .writing, .reel-skip, .reel-shade, .reel-fade { visibility: hidden !important } .beat *, .writing * { visibility: hidden !important }" });
   for (const [name, label, offset] of wanted.filter((s) => key(s) === view)) {
     await page.evaluate(([l, o]) => window.__film.go(l, o), [label, offset]);
     await page.waitForTimeout(2500);

@@ -5,17 +5,35 @@ import { cbox, merge, rng, tubeBetween, type Box, type Vec3 } from "../../geomet
 import type { Kit } from "../../kit";
 import { pulse } from "../../lights";
 import { arch } from "../../materials/arch";
-import { glassMaterial, glowMaterial, setGlow, type Library } from "../../materials/library";
+import { glowMaterial, setGlow, type Library } from "../../materials/library";
 import { FONT, stencilTexture } from "../../materials/signs";
 import { TILE } from "../../materials/textures";
-import { interiorTexture } from "./street";
+
+/** An uneven glow that dies away on all sides. */
+function emberTexture(kit: Kit) {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 160;
+  const x = c.getContext("2d") as CanvasRenderingContext2D;
+  for (const [u, v, r, a] of [[118, 112, 96, 0.8], [60, 96, 58, 0.35], [176, 78, 72, 0.4]]) {
+    const g = x.createRadialGradient(u, v, 2, u, v, r);
+    g.addColorStop(0, `rgba(255,255,255,${a})`);
+    g.addColorStop(0.45, `rgba(255,255,255,${a * 0.28})`);
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = g;
+    x.fillRect(0, 0, 256, 160);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return kit.own(t);
+}
 
 /**
- * The project that does not exist yet — the visitor's. A contemporary building caught halfway: on one
- * side its first bays already stand finished, glass and oak and warm light; on the other the concrete
- * frame is still rising behind scaffolding, with rebar waiting for the next pour, work lights, blocks
- * on pallets, and a tower crane over it all. On the scaffolding a banner says whose it is.
- * (Local coordinates: z = 0 is the building line, negative z the square in front of it.)
+ * The project that does not exist yet — the visitor's. A bare concrete frame in the dark, rising behind
+ * scaffolding, with rebar waiting for the next pour, blocks on pallets, and a tower crane over it all.
+ * Nobody can tell yet what it will be: one small lamp lights the banner that says whose it is, and deep
+ * between the columns something glows.
+ * (Local coordinates: z = 0 is the building line, negative z the pavement in front of it.)
  */
 export function buildSite(kit: Kit, lib: Library, cx: number, arabic: boolean, details: boolean) {
   const Z = ZONE.site;
@@ -23,8 +41,6 @@ export function buildSite(kit: Kit, lib: Library, cx: number, arabic: boolean, d
   const plywood = lib.surface("plywood", Z);
   const steel = lib.plain(Z, { color: "#9a9ea3", roughness: 0.42, metalness: 0.9 });
   const rust = lib.plain(Z, { color: "#6a4128", roughness: 0.7, metalness: 0.6 });
-  const dark = lib.plain(Z, { color: "#25211d", roughness: 0.4, metalness: 0.75 });
-  const oak = lib.surface("oak", Z, { color: "#d6ab78" });
 
   // the plot: compacted earth in front of the unfinished side
   kit.boxes([{ min: [cx - 9.6, -0.05, -4.4], max: [cx + 9.6, 0.02, 14] }], lib.surface("screed", Z, { color: "#7d6b57", normalScale: 2, macro: 0.45, macroRough: 0.2 }), TILE.screed);
@@ -44,35 +60,21 @@ export function buildSite(kit: Kit, lib: Library, cx: number, arabic: boolean, d
   for (let i = 0; i < 12; i++) cols.push({ min: [cx + 4.6, i * 0.31, 2.2 + i * 0.32], max: [cx + 6.0, i * 0.31 + 0.3, 2.52 + i * 0.32] });
   kit.boxes(cols, concrete, TILE.concrete);
 
-  /* ------------------------------------------------ the finished side: glass, oak and light, three floors of it */
-  const done = { x0: cx - 8.6, x1: cx - 0.2 };
-  const frames: Box[] = [];
-  const panels: Box[] = [];
-  const fins: Box[] = [];
-  const glass = kit.own(glassMaterial(0.07));
-  const warm = [31, 47, 5].map((seed) => kit.own(glowMaterial("#ffc58c", 1.15, interiorTexture(kit, seed, 3))));
-  const lit = kit.own(glowMaterial("#ffdcae", 4));
-  const tubesOfLight: Box[] = [];
-  for (let f = 0; f < 3; f++) {
-    const y0 = f * F;
-    const y1 = y0 + F - T;
-    kit.plane([(done.x0 + done.x1) / 2, (y0 + y1) / 2, -0.35], [done.x1 - done.x0, y1 - y0], "-z", glass).renderOrder = 2;
-    kit.plane([(done.x0 + done.x1) / 2, (y0 + y1) / 2, 4.4], [done.x1 - done.x0, y1 - y0], "-z", warm[f]);
-    for (let x = done.x0; x <= done.x1 + 0.01; x += 1.4) frames.push(cbox(x, (y0 + y1) / 2, -0.36, 0.06, y1 - y0, 0.12));
-    frames.push(cbox((done.x0 + done.x1) / 2, y1 - 0.04, -0.36, done.x1 - done.x0, 0.08, 0.12), cbox((done.x0 + done.x1) / 2, y0 + 0.05, -0.36, done.x1 - done.x0, 0.1, 0.12));
-    // the slab edges are already dressed in dark metal here
-    frames.push({ min: [done.x0 - 0.12, y1, -0.86], max: [done.x1 + 0.1, y1 + T + 0.04, -0.6] });
-    for (let x = done.x0 + 1; x < done.x1 - 0.6; x += 2.1) tubesOfLight.push(cbox(x + 0.5, y1 - 0.1, 1.4, 1.5, 0.04, 0.07));
-    // some rooms have their inner walls and shelves
-    panels.push({ min: [done.x0 + 0.1, y0, 3.9], max: [done.x0 + 2.6, y1, 4.1] }, cbox(done.x0 + 4.2 + f * 0.9, y0 + 0.45, 2.4, 2.0, 0.9, 0.7));
-  }
-  // slim oak fins shade the upper floors
-  for (let x = done.x0 + 0.1; x < done.x0 + 5.0; x += 0.35) fins.push(cbox(x, F + (2 * F - T) / 2, -0.72, 0.07, 2 * F - T, 0.2));
-  kit.boxes(frames, dark);
-  kit.boxes(panels, oak, TILE.oak);
-  kit.boxes(fins, oak, TILE.oak);
-  kit.boxes(tubesOfLight, lit);
-  kit.boxes([{ min: [cx - 9.2, 0.02, -2.4], max: [cx - 0.2, 0.14, -0.3] }], lib.surface("limestone", Z, { color: "#e6dac5" }), TILE.limestone);
+  /* ------------------------------------------------ something glows, deep inside: the frame stands before it */
+  // sheeting hangs behind the frame, so nothing of the city shows between the columns, only the glow on it
+  kit.boxes([{ min: [cx - 9.4, 0, D + 0.3], max: [cx + 9.4, 4 * F + 0.4, D + 0.36] }], lib.plain(Z, { color: "#0b0a0a", roughness: 0.95, metalness: 0 }));
+  const haze = emberTexture(kit);
+  const glows = [
+    { at: [cx - 1.4, 4.6, D + 0.2], size: [19, 11], level: 0.13 },
+    { at: [cx - 0.6, 2.6, 7.4], size: [15, 6], level: 0.05 },
+    { at: [cx - 2.4, 2.2, 3.4], size: [13, 5], level: 0.035 },
+  ].map(({ at, size, level }, i) => {
+    const m = kit.own(glowMaterial("#ff6a22", level, haze, true));
+    m.blending = THREE.AdditiveBlending;
+    const mesh = kit.plane(at as Vec3, size as [number, number], "-z", m);
+    mesh.renderOrder = 1 + i;
+    return { m, mesh };
+  });
 
   /* ------------------------------------------------ the open side: rebar, formwork, scaffolding */
   const rebar: THREE.BufferGeometry[] = [];
@@ -173,7 +175,7 @@ export function buildSite(kit: Kit, lib: Library, cx: number, arabic: boolean, d
   crane.push(tubeBetween(jib(kx - 8.4, H), jib(kx - 8.4, 17.4), 0.012, 4));
   kit.mesh(merge(crane), lib.plain(Z, { color: "#a5391f", roughness: 0.55, metalness: 0.4 }));
   kit.boxes([cbox(kx + 4.2, H - 0.6, kz, 1.4, 1.1, 0.9), cbox(kx - 8.4, 17.2, kz, 0.3, 0.4, 0.3)], concrete, TILE.concrete);
-  const beacon = kit.own(glowMaterial("#ff2a18", 9));
+  const beacon = kit.own(glowMaterial("#ff2210", 1.6));
   const beacons: THREE.BufferGeometry[] = [];
   for (const [bx, by] of [
     [kx, H + 3.1],
@@ -183,9 +185,10 @@ export function buildSite(kit: Kit, lib: Library, cx: number, arabic: boolean, d
   for (const bx of [cx + 0.6, cx + 8.8]) beacons.push(new THREE.SphereGeometry(0.08, 12, 8).translate(bx, 1.15, -3.9));
   kit.mesh(merge(beacons), beacon, { receive: false });
 
-  /* ------------------------------------------------ work lights on tripods */
-  const heads = kit.own(glowMaterial("#fff0d8", 12));
-  const tripod = (x: number, z: number, h: number, aim: Vec3) => {
+  /* ------------------------------------------------ work lights on tripods: switched off for the night, but for the small one under the banner */
+  const heads = kit.own(glowMaterial("#ffdcae", 1.5));
+  const off = lib.plain(Z, { color: "#17181a", roughness: 0.15, metalness: 0.4 });
+  const tripod = (x: number, z: number, h: number, aim: Vec3, on: boolean) => {
     const legs: THREE.BufferGeometry[] = [];
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2 + 0.4;
@@ -195,15 +198,16 @@ export function buildSite(kit: Kit, lib: Library, cx: number, arabic: boolean, d
     kit.mesh(merge(legs), lib.plain(Z, { color: "#2a2a2a", roughness: 0.5, metalness: 0.7 }));
     const head = new THREE.Group();
     const box = new THREE.Mesh(kit.own(new THREE.BoxGeometry(0.42, 0.32, 0.12)), lib.plain(Z, { color: "#c8a21e", roughness: 0.5, metalness: 0.3 }));
-    const lens = new THREE.Mesh(kit.own(new THREE.PlaneGeometry(0.36, 0.26)), heads);
+    const lens = new THREE.Mesh(kit.own(new THREE.PlaneGeometry(0.36, 0.26)), on ? heads : off);
     lens.position.z = 0.061;
     head.add(box, lens);
     head.position.set(x, h + 0.16, z);
     head.lookAt(x + aim[0], h + 0.16 + aim[1], z + aim[2]);
     kit.add(head);
   };
-  tripod(cx - 0.5, -4.6, 2.9, [0.75, 0.12, 1]);
-  tripod(cx + 9.4, -4.4, 3.2, [-0.6, 0.12, 1]);
+  tripod(cx - 0.5, -4.6, 2.9, [0.75, 0.12, 1], false);
+  tripod(cx + 9.4, -4.4, 3.2, [-0.6, 0.12, 1], false);
+  tripod(cx + 4.5, -5.4, 0.9, [0, 0.9, 1], true);
 
   /* ------------------------------------------------ dust drifting in the light */
   let dust: THREE.Points | null = null;
@@ -214,7 +218,7 @@ export function buildSite(kit: Kit, lib: Library, cx: number, arabic: boolean, d
     const geo = kit.own(new THREE.BufferGeometry());
     geo.setAttribute("position", new THREE.BufferAttribute(p, 3));
     const mat = kit.own(
-      new THREE.PointsMaterial({ color: new THREE.Color(1, 0.8, 0.6).multiplyScalar(0.5), size: 0.03, sizeAttenuation: true, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })
+      new THREE.PointsMaterial({ color: new THREE.Color(1, 0.7, 0.45).multiplyScalar(0.16), size: 0.03, sizeAttenuation: true, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })
     );
     dust = new THREE.Points(geo, mat);
     kit.add(dust);
@@ -223,8 +227,11 @@ export function buildSite(kit: Kit, lib: Library, cx: number, arabic: boolean, d
   return () => {
     const t = world.clock;
     setGlow(heads, 0.4 + 0.6 * world.p3);
-    for (const m of warm) setGlow(m, 0.4 + 0.6 * world.p3);
-    setGlow(lit, 0.4 + 0.6 * world.p3);
+    // it breathes, as if somebody were already at work in there
+    glows.forEach(({ m, mesh }, i) => {
+      setGlow(m, world.p3 * (0.75 + 0.25 * pulse(0.1 + 0.03 * i)));
+      mesh.position.x = Math.sin(t * 0.11 + i * 2) * 0.5 * i;
+    });
     setGlow(beacon, 0.35 + 0.65 * pulse(0.4));
     if (dust) {
       dust.position.y = Math.sin(t * 0.13) * 0.15;
