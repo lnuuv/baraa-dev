@@ -6,94 +6,35 @@ import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { cameraTrack } from "@/lib/cinematic/camera";
-import { FIGURE, GLASS, ZONE } from "@/lib/cinematic/layout";
+import { FIGURE, WALL, ZONE } from "@/lib/cinematic/layout";
 import { TIERS, type Tier } from "@/lib/cinematic/quality";
 import { world } from "@/lib/world";
-import { rng } from "../geometry";
 import { SLOT, LIGHTS } from "../lights";
-import { archPhysical, archUniforms, fractureDepth, fractureUniforms, setLight } from "../materials/arch";
+import { archPhysical, archUniforms, sandDepth, sandUniforms, setLight } from "../materials/arch";
 import { precompile, warmUp } from "../warm";
+import { buildSandFall, type SandFall } from "./SandFall";
 
 /**
  * The figure is an ordinary GLB: one skinned mesh in metres, feet on the floor, facing +z, with a
- * skeleton that has a bone called "head" and one looping clip. scripts/bake-figure.mjs writes it
- * today; a Blender export can take its place under the same names (docs/CINEMATIC.md, "The figure").
+ * skeleton that has a bone called "head" and one looping clip. It is his own block character, built in
+ * Blender (scripts/figure/blocks.py, docs/CINEMATIC.md "The figure"), and light enough for every device.
  */
-const MODEL = { full: "/models/albaraa.glb", lite: "/models/albaraa-lite.glb" };
-
-/** Pieces for a model that was not split beforehand: every triangle goes to the nearest of some points on it. */
-function splitIntoPieces(source: THREE.BufferGeometry, count = 170) {
-  const g = source.index ? source.toNonIndexed() : source;
-  const p = g.attributes.position;
-  const r = rng(77);
-  const seeds = Array.from({ length: count }, () => new THREE.Vector3().fromBufferAttribute(p, Math.floor(r() * p.count)));
-  const shard = new Uint8Array(p.count * 4);
-  const mid = new THREE.Vector3();
-  const v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i += 3) {
-    mid.set(0, 0, 0);
-    for (let k = 0; k < 3; k++) mid.add(v.fromBufferAttribute(p, i + k));
-    mid.divideScalar(3);
-    let best = Infinity;
-    let cell = 0;
-    seeds.forEach((s, n) => {
-      const d = s.distanceToSquared(mid);
-      if (d < best) [best, cell] = [d, n];
-    });
-    for (let k = 0; k < 3; k++) shard.set([cell, 255, 0, 0], (i + k) * 4);
-  }
-  g.setAttribute("_shard", new THREE.BufferAttribute(shard, 4));
-  return g;
-}
-
-/** Gives every vertex the centre, the facing direction and the random numbers of the piece it belongs to. */
-function describePieces(g: THREE.BufferGeometry) {
-  const shard = g.attributes._shard;
-  const { position, normal } = g.attributes;
-  const sum = new Float64Array(256 * 7);
-  for (let i = 0; i < shard.count; i++) {
-    const c = shard.getX(i) * 7;
-    sum[c] += position.getX(i);
-    sum[c + 1] += position.getY(i);
-    sum[c + 2] += position.getZ(i);
-    sum[c + 3] += normal.getX(i);
-    sum[c + 4] += normal.getY(i);
-    sum[c + 5] += normal.getZ(i);
-    sum[c + 6]++;
-  }
-  const r = rng(12);
-  const random = Float32Array.from({ length: 256 * 3 }, () => r());
-  const centre = new Float32Array(shard.count * 3);
-  const facing = new Float32Array(shard.count * 3);
-  const rnd = new Uint8Array(shard.count * 4);
-  for (let i = 0; i < shard.count; i++) {
-    const cell = shard.getX(i);
-    const c = cell * 7;
-    const len = Math.hypot(sum[c + 3], sum[c + 4], sum[c + 5]) || 1;
-    for (let k = 0; k < 3; k++) {
-      centre[i * 3 + k] = sum[c + k] / sum[c + 6];
-      facing[i * 3 + k] = sum[c + 3 + k] / len;
-      rnd[i * 4 + k] = random[cell * 3 + k] * 255;
-    }
-    rnd[i * 4 + 3] = shard.getY(i);
-  }
-  g.setAttribute("aCell", new THREE.BufferAttribute(centre, 3));
-  g.setAttribute("aCellN", new THREE.BufferAttribute(facing, 3));
-  g.setAttribute("aCellR", new THREE.BufferAttribute(rnd, 4, true));
-  g.deleteAttribute("_shard");
-  return g;
-}
+const MODEL = "/models/albaraa.glb";
 
 interface Figure {
   root: THREE.Object3D;
   mesh: THREE.SkinnedMesh;
   head: THREE.Object3D | null;
+  /** How the clip alone holds the head, before it turns to the visitor. */
+  bare: THREE.Quaternion;
   mixer: THREE.AnimationMixer;
+  idle: THREE.AnimationAction | null;
   length: number;
+  sand: SandFall;
   dispose(): void;
 }
 
-function buildFigure(gltf: GLTF, shadows: boolean): Figure {
+function buildFigure(gltf: GLTF, shadows: boolean, grains: number): Figure {
   let mesh: THREE.SkinnedMesh | null = null;
   gltf.scene.traverse((o) => {
     if ((o as THREE.SkinnedMesh).isSkinnedMesh) mesh ??= o as THREE.SkinnedMesh;
@@ -102,8 +43,8 @@ function buildFigure(gltf: GLTF, shadows: boolean): Figure {
   const m = mesh as THREE.SkinnedMesh;
   const source = m.material as THREE.MeshStandardMaterial;
   const baked = source.userData.baked === true;
-  if (!m.geometry.attributes._shard) m.geometry = splitIntoPieces(m.geometry);
-  describePieces(m.geometry);
+  // (before the material goes: the grains take their colours from its picture)
+  const sand = buildSandFall(m.geometry, source.map, baked, grains);
   m.material = archPhysical(
     {
       vertexColors: baked || Boolean(m.geometry.attributes.color),
@@ -113,36 +54,42 @@ function buildFigure(gltf: GLTF, shadows: boolean): Figure {
       roughnessMap: source.roughnessMap,
       roughness: baked ? 1 : source.roughness,
       metalness: 0,
-      sheen: 0.35,
-      sheenRoughness: 0.5,
-      sheenColor: new THREE.Color("#8d8073"),
+      // the soft edge light of cotton; weak graphics (no shadows either) go without
+      ...(shadows ? { sheen: 0.35, sheenRoughness: 0.5, sheenColor: new THREE.Color("#8d8073") } : {}),
       envMapIntensity: 0.6,
+      specularIntensity: 0.5,
+      side: source.side,
     },
     { zone: ZONE.figure, fabric: true, figure: { baked }, macro: 0.04, macroRough: 0.04, aoRadius: 0.25, aoStrength: 0.75 }
   );
   source.dispose();
-  m.customDepthMaterial = fractureDepth();
+  m.customDepthMaterial = sandDepth();
   m.castShadow = shadows;
   m.receiveShadow = shadows;
-  // room for the pieces to drift in, so the mesh is only culled when all of them are out of view
-  m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.1, -0.3), 2.4);
+  m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.3);
   gltf.scene.position.set(FIGURE.x, 0, FIGURE.z);
   gltf.scene.rotation.y = -Math.PI / 2;
+  gltf.scene.add(sand.root);
   const mixer = new THREE.AnimationMixer(gltf.scene);
+  const head = gltf.scene.getObjectByName("head") ?? null;
   const clip = gltf.animations[0];
-  if (clip) mixer.clipAction(clip).play();
+  const idle = clip ? mixer.clipAction(clip).play() : null;
   return {
     root: gltf.scene,
     mesh: m,
-    head: gltf.scene.getObjectByName("head") ?? null,
+    head,
+    bare: head?.quaternion.clone() ?? new THREE.Quaternion(),
     mixer,
+    idle,
     length: clip?.duration ?? 1,
+    sand,
     dispose() {
       mixer.stopAllAction();
       m.geometry.dispose();
       (m.material as THREE.Material).dispose();
       m.customDepthMaterial?.dispose();
       m.skeleton.dispose();
+      sand.dispose();
     },
   };
 }
@@ -161,8 +108,8 @@ function contactTexture() {
   return new THREE.CanvasTexture(c);
 }
 
-// the pointer is cast onto the glass behind the figure, so the circle lands right under it
-const AIM_X = GLASS.x - 0.05;
+// the pointer is cast onto the wall behind the figure, so the circle lands right under it
+const AIM_X = WALL.x - 0.05;
 const plane = new THREE.Plane(new THREE.Vector3(1, 0, 0), -AIM_X);
 const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
@@ -171,28 +118,28 @@ const aim = new THREE.Vector3(FIGURE.x, 1.3, 0);
 const turn = new THREE.Quaternion();
 const euler = new THREE.Euler(0, 0, 0, "YXZ");
 /** Candela of the pointer torch (it draws a clear circle). */
-const TORCH = 210;
+const TORCH = 48;
 
 /**
- * Albaraa, at the end of the corridor. A shadow against the lit glass for most of the walk; after the
+ * Albaraa, at the end of the corridor. A shadow against the lit wall for most of the walk; after the
  * third window the light finds him, he breathes, shifts his weight and looks at whoever is there.
- * Then he turns to glass, splits along his fractures and drifts apart, and the way is open.
+ * Then he runs away like sand, from the feet upwards, until only a low heap is left on the floor.
  */
 export default function Developer({ tier }: { tier: Tier }) {
   const [figure, setFigure] = useState<Figure | null>(null);
   const { camera, gl, scene } = useThree();
   const contactMesh = useRef<THREE.Mesh>(null);
-  const { shadows, bloom } = TIERS[tier];
+  const { shadows, bloom, grains } = TIERS[tier];
 
   useEffect(() => {
     let live = true;
     let built: Figure | null = null;
     new GLTFLoader()
       .setMeshoptDecoder(MeshoptDecoder)
-      .loadAsync(tier === "low" ? MODEL.lite : MODEL.full)
+      .loadAsync(MODEL)
       .then(async (gltf) => {
         if (!live) return;
-        const next = (built = buildFigure(gltf, shadows));
+        const next = (built = buildFigure(gltf, shadows, grains));
         // its shader is compiled in the background first, like every other stage of the world
         await precompile(gl, next.root, camera, scene, bloom);
         if (live) setFigure(next);
@@ -202,7 +149,7 @@ export default function Developer({ tier }: { tier: Tier }) {
       live = false;
       built?.dispose();
     };
-  }, [tier, shadows, bloom, gl, camera, scene]);
+  }, [tier, shadows, bloom, grains, gl, camera, scene]);
   // and he is drawn once out of sight, so his first appearance costs nothing
   useEffect(() => {
     if (figure) void warmUp(figure.root);
@@ -224,28 +171,36 @@ export default function Developer({ tier }: { tier: Tier }) {
   const L = cameraTrack().labels;
 
   useFrame((state, delta) => {
-    const here = world.shatter < 0.999 && world.time < L.ROOM_READ;
-    fractureUniforms.uShatter.value = world.shatter;
-    fractureUniforms.uBackLight.value = world.back;
-    contact.opacity = 0.8 * (1 - THREE.MathUtils.smoothstep(world.shatter, 0.25, 0.7));
-    if (contactMesh.current) contactMesh.current.visible = here;
+    const here = world.time < L.ROOM_READ && camera.position.x > -4;
+    const whole = world.sand < 0.999;
+    sandUniforms.uSand.value = world.sand;
+    contact.opacity = 0.8 * (1 - THREE.MathUtils.smoothstep(world.sand, 0.05, 0.25));
+    if (contactMesh.current) contactMesh.current.visible = here && whole;
     if (figure) {
       figure.root.visible = here;
+      figure.mesh.visible = whole;
       if (here) {
         // before the light finds him he stays a shadow: hardly anything comes back from his clothes
         const skin = figure.mesh.material as THREE.MeshPhysicalMaterial;
         const seen = world.reveal * world.reveal;
-        skin.color.setScalar(0.06 + 0.94 * seen);
-        skin.envMapIntensity = 0.04 + 0.56 * seen;
+        skin.color.setScalar(0.05 + 0.95 * seen);
+        skin.envMapIntensity = 0.03 + 0.57 * seen;
         skin.sheen = 0.01 + 0.34 * seen; // (never 0: that would switch shader programs)
+        // he holds still as soon as the sand starts to run, exactly where the grains expect him
+        const alive = 1 - THREE.MathUtils.smoothstep(world.sand, 0.0, 0.06);
+        figure.idle?.setEffectiveWeight(alive);
+        // (the mixer writes a bone only when its value changes: with the motion paused, the turn below would add up)
+        figure.head?.quaternion.copy(figure.bare);
         figure.mixer.setTime(world.clock % figure.length);
         if (figure.head) {
+          figure.bare.copy(figure.head.quaternion);
           // he looks at the visitor, within what a relaxed neck allows
           const dx = figure.root.position.x - camera.position.x;
           const yaw = THREE.MathUtils.clamp(Math.atan2(camera.position.z - FIGURE.z, Math.max(dx, 0.5)), -0.5, 0.5);
-          euler.set(0, yaw * 0.8 * world.reveal * (1 - world.shatter), 0);
+          euler.set(0, yaw * 0.8 * world.reveal * alive, 0);
           figure.head.quaternion.multiply(turn.setFromEuler(euler));
         }
+        figure.sand.update(world.sand, world.reveal, state.size.height * gl.getPixelRatio(), (camera as THREE.PerspectiveCamera).fov);
       }
     }
 

@@ -458,12 +458,12 @@ html[lang="ar"] .eyebrow {
 /*
  * One tall section. With WebGL and motion (`html.cine`) its stage sticks to the viewport while the
  * scroll drives the camera, and every beat is an overlay timed by lib/cinematic/film.ts. Without
- * them the same markup is a page of designed stills (see "the film, as stills" below).
+ * them the same markup is a page with pictures of the same places (see "the simple page" below).
  */
 
 .reel {
   /* scroll distance per unit of the film's timeline, in % of the screen height (lib/cinematic/film.ts) */
-  --unit-vh: 27;
+  --unit-vh: 44;
   position: relative;
 }
 .cine .reel {
@@ -950,7 +950,7 @@ html[lang="ar"] .build-title {
 /* portrait and small screens: captions become sheets at the bottom, the 3D keeps the top */
 @media (max-aspect-ratio: 1/1), (max-width: 899px) {
   .cine .reel {
-    --unit-vh: 23;
+    --unit-vh: 36;
   }
   .cine .city-top {
     padding-inline-end: 9rem;
@@ -1004,9 +1004,12 @@ html[lang="ar"] .build-title {
     background: linear-gradient(transparent, rgb(10 7 5 / 0.82) 62%);
     pointer-events: none;
   }
-  .cine .beat-studio,
   .cine .beat-dev {
     padding-bottom: 2rem;
+  }
+  .cine .beat-studio {
+    /* the last line ends where the WhatsApp button stands */
+    padding-bottom: 6rem;
   }
   .cine .pin span {
     display: none;
@@ -1018,140 +1021,6 @@ html[lang="ar"] .build-title {
 @media (max-width: 899px) and (max-height: 700px) {
   .cine .case-facts > div:first-child {
     display: none;
-  }
-}
-
-/* ------------------------------------------------------------------ the film, as stills */
-/* no WebGL, reduced motion, or no JavaScript: the same beats, laid out as a page */
-
-html:not(.cine) .beat {
-  position: relative;
-  padding: clamp(5rem, 11vw, 9rem) var(--pad);
-}
-html:not(.cine) .beat-city {
-  min-height: 100svh;
-  padding-top: clamp(6rem, 14vh, 8rem);
-  overflow: hidden;
-}
-html:not(.cine) .beat-still-city {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-}
-.still-flat {
-  position: absolute;
-  inset: auto 0 0;
-  width: 100%;
-  height: 78%;
-  opacity: 0.9;
-}
-html:not(.cine) .beat-still-city::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to top, rgb(11 10 8 / 0.75), rgb(11 10 8 / 0.1) 45%, rgb(11 10 8 / 0.8));
-}
-html:not(.cine) .city-name {
-  grid-row: 2;
-  align-self: end;
-}
-html:not(.cine) .city-bottom {
-  grid-row: 3;
-}
-html:not(.cine) .pins {
-  grid-row: 4;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-}
-html:not(.cine) .beat-studio {
-  border-top: 1px solid var(--line);
-}
-html:not(.cine) .beat-dev {
-  display: grid;
-  justify-items: center;
-  gap: 2rem;
-  text-align: center;
-}
-.beat-still-dev {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 100%;
-  padding-top: 1rem;
-}
-.still-name {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0 0.25em;
-  color: var(--color-lamp-hot);
-  font: 800 clamp(3rem, 12vw, 12rem)/0.82 var(--font-display);
-  font-stretch: 72%;
-  letter-spacing: -0.03em;
-  opacity: 0.9;
-}
-/* a frame of the film, under his name */
-.still-figure {
-  width: clamp(15rem, 34vw, 26rem);
-  height: auto;
-  margin-top: clamp(1.2rem, 2.4vw, 2.2rem);
-  border-radius: 2px;
-}
-html:not(.cine) .dev-caption {
-  justify-items: center;
-  margin-top: 2rem;
-}
-html:not(.cine) .dev-hint,
-html:not(.cine) .film-only {
-  display: none;
-}
-html:not(.cine) .beat-group {
-  display: grid;
-  gap: clamp(1rem, 3vw, 2rem);
-}
-html:not(.cine) .beat-case {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(2rem, 5vw, 5rem);
-}
-html:not(.cine) .beat-case-end .beat-still-case {
-  order: 2;
-}
-.beat-still-case {
-  margin: 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-}
-.beat-still-case img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-html:not(.cine) .case-panel {
-  width: auto;
-}
-html:not(.cine) .beat-build {
-  margin: 0 var(--pad) clamp(4rem, 8vw, 7rem);
-  padding: clamp(2rem, 5vw, 4rem);
-  border: 1px dashed var(--line-strong);
-  border-radius: 4px;
-  background: repeating-linear-gradient(135deg, rgb(224 160 74 / 0.05) 0 12px, transparent 12px 24px);
-}
-html:not(.cine) .reel-still-note {
-  padding: 0 var(--pad) 3rem;
-  color: var(--muted);
-  text-align: center;
-}
-@media (max-width: 899px) {
-  html:not(.cine) .beat-case {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  html:not(.cine) .beat-case-end .beat-still-case {
-    order: 0;
   }
 }
 
@@ -1238,9 +1107,12 @@ html:not(.cine) .reel-still-note {
  * wall by components/cinematic/canvas/WallLayer.tsx; without the film it is the rest of the page.
  */
 
-.wall {
+.writing {
   --wall-ink: #fff1d8;
   color: var(--wall-ink);
+}
+.cine .writing {
+  display: contents;
 }
 .cine .wall {
   position: absolute;
@@ -1285,7 +1157,7 @@ html:not(.cine) .reel-still-note {
   gap: clamp(0.9rem, 1.6vh, 1.4rem);
   max-width: 54rem;
 }
-.wall .eyebrow {
+.writing .eyebrow {
   margin-bottom: 0;
   color: var(--color-lamp-hot);
 }
@@ -1453,6 +1325,103 @@ html[lang="ar"] .wall-ask {
   line-height: 1.5;
 }
 
+/*
+ * The writing on the stones. Each layer is as wide as the front of its stone, 40em, whatever the screen
+ * (components/cinematic/canvas/StoneLayer.tsx sets its size and lays it there), so everything is in em.
+ */
+.cine .stones {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: clip;
+  pointer-events: none;
+}
+.cine .stone {
+  position: absolute;
+  top: 0;
+  left: 0;
+  align-content: center;
+  gap: 0.9em;
+  max-width: none;
+  margin: 0;
+  padding-inline: 2.4em;
+  opacity: 0;
+  text-shadow: 0 0 1.4em rgb(255 176 92 / 0.32), 0 0.06em 0.3em rgb(20 9 2 / 0.75);
+  transform-origin: 0 0;
+  will-change: transform, opacity;
+}
+/* the stone is darker where it is written on, so the words stand out of its brightest plaster */
+.cine .stone::before {
+  content: "";
+  position: absolute;
+  inset: -4% -3%;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(18 9 3 / 0.5), rgb(18 9 3 / 0.42) 60%, rgb(18 9 3 / 0));
+}
+.cine .stone :is(.wall-count, .still-hall) {
+  display: none;
+}
+.cine .stone :is(.eyebrow, .wall-note) {
+  font-size: 0.95em;
+}
+/* the first stone says what the others are about */
+.cine .stone.wall-head .eyebrow {
+  font-size: 1.7em;
+}
+.cine .stone :is(.wall-title, .wall-big) {
+  font-size: 3.9em;
+  line-height: 0.96;
+}
+.cine .stone .wall-lead {
+  max-width: 25em;
+  font-size: 1.4em;
+  line-height: 1.35;
+}
+.cine .stone .wall-text {
+  max-width: 26em;
+  font-size: 1.4em;
+  line-height: 1.42;
+}
+.cine .stone.wall-design .wall-text {
+  max-width: 30em;
+  font-size: 1.22em;
+}
+.cine[lang="ar"] .stone :is(.wall-title, .wall-big) {
+  font-size: 3.3em;
+  line-height: 1.3;
+}
+.cine[lang="ar"] .stone :is(.wall-lead, .wall-text) {
+  line-height: 1.65;
+}
+@media (max-aspect-ratio: 1/1) {
+  .cine .stone {
+    gap: 0.8em;
+  }
+  .cine .stone :is(.eyebrow, .wall-note) {
+    font-size: 1.4em;
+  }
+  .cine .stone :is(.wall-title, .wall-big) {
+    font-size: 3.4em;
+  }
+  .cine .stone :is(.wall-lead, .wall-text),
+  .cine .stone.wall-design .wall-text {
+    max-width: none;
+    font-size: 1.85em;
+    line-height: 1.32;
+  }
+  .cine[lang="ar"] .stone :is(.wall-title, .wall-big) {
+    font-size: 3em;
+  }
+  .cine[lang="ar"] .stone :is(.wall-lead, .wall-text) {
+    font-size: 1.8em;
+    line-height: 1.5;
+  }
+  /* the longest text has to fit the stone here, too */
+  .cine .stone .film-only {
+    display: none;
+  }
+}
+
 /* the door out of the room */
 .beat-door {
   display: grid;
@@ -1471,37 +1440,6 @@ html[lang="ar"] .door-title {
   font-stretch: 100%;
   line-height: 1.4;
 }
-html:not(.cine) .beat-door {
-  display: none;
-}
-
-/* without the film: the same writing as ordinary sections */
-html:not(.cine) .wall {
-  padding: clamp(4rem, 10vw, 8rem) var(--pad);
-  border-top: 1px solid var(--line);
-  background: linear-gradient(#17120d, #0b0a08 40rem);
-}
-html:not(.cine) .wall section,
-html:not(.cine) .wall footer {
-  display: grid;
-  gap: clamp(2.6rem, 6vw, 4.5rem);
-  max-width: 72rem;
-  margin: 0 auto clamp(6rem, 14vw, 11rem);
-}
-html:not(.cine) .wall footer {
-  margin-bottom: 0;
-}
-html:not(.cine) .wall-service,
-html:not(.cine) .wall-step {
-  max-width: none;
-  padding-top: clamp(1.4rem, 3vw, 2.2rem);
-  border-top: 1px solid var(--line);
-}
-html:not(.cine) .wall-service .wall-big,
-html:not(.cine) .wall-step .wall-big {
-  font-size: clamp(1.9rem, 3.6vw, 3.4rem);
-}
-
 @media (max-aspect-ratio: 1/1), (max-width: 899px) {
   .cine .wall::before {
     background: linear-gradient(rgb(20 12 6 / 0.5), rgb(20 12 6 / 0.5));
@@ -1517,6 +1455,491 @@ html:not(.cine) .wall-step .wall-big {
   }
   .cine .beat-door {
     padding-bottom: 5.5rem;
+  }
+}
+
+/* ------------------------------------------------------------------ the simple page */
+/*
+ * For the visitor who chose it, and wherever the film cannot run (no WebGL, reduced motion, no
+ * JavaScript): the same beats laid out as a page, with pictures shot inside the 3D world
+ * (scripts/film/stills.mjs). `.beat-still` marks what only this page shows.
+ */
+
+.still-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* room for the drift: the picture is a little taller than its frame (revealStill in timelines.ts) */
+[data-still] {
+  overflow: hidden;
+}
+[data-still] .still-img {
+  scale: 1.1;
+}
+
+html:not(.cine) .beat {
+  position: relative;
+  padding: clamp(5rem, 11vw, 9rem) var(--pad);
+}
+
+/* 01 · the city: the first frame of the film fills the screen */
+html:not(.cine) .beat-city {
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  min-height: 100svh;
+  padding-top: clamp(6rem, 14vh, 8rem);
+  padding-bottom: 5.6rem; /* (the round buttons stand below this line) */
+  overflow: hidden;
+}
+html:not(.cine) .beat-still-city {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+html:not(.cine) .beat-still-city::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(11 10 8 / 0.94), rgb(11 10 8 / 0.5) 34%, rgb(11 10 8 / 0) 62%, rgb(11 10 8 / 0.55));
+}
+html:not(.cine) .city-lead {
+  grid-row: 4;
+  max-width: 34rem;
+  font-size: clamp(1.1rem, 1.5vw, 1.4rem);
+  line-height: 1.45;
+}
+html[lang="ar"]:not(.cine) .city-lead {
+  line-height: 1.8;
+}
+html:not(.cine) .city-bottom {
+  grid-row: 5;
+  align-items: center;
+}
+html:not(.cine) .scroll-cue {
+  display: none;
+}
+html:not(.cine) .pins {
+  grid-row: 1;
+  justify-self: end;
+  align-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+html:not(.cine) .city-top {
+  grid-row: 1;
+}
+@media (min-width: 900px) {
+  /* the three buildings stand beside the buttons, on the same line */
+  html:not(.cine) .pins {
+    grid-row: 5;
+    align-self: center;
+  }
+  html:not(.cine) .city-bottom {
+    grid-column: 1;
+    justify-self: start;
+  }
+  html:not(.cine) .beat-city > .pins {
+    grid-column: 1;
+  }
+}
+
+/* the camera's own readout belongs to the film */
+html:not(.cine) .hud {
+  display: none;
+}
+
+/* 02 · the studio: seen through its arched window */
+html:not(.cine) .beat-studio {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  align-content: center;
+  gap: 1.2rem clamp(2rem, 7vw, 7rem);
+}
+html:not(.cine) .still-arch {
+  grid-row: 1 / span 2;
+  aspect-ratio: 4 / 5;
+  border-radius: 100vw 100vw 4px 4px;
+  box-shadow: 0 0 0 1px var(--line), 0 40px 120px -40px rgb(255 181 69 / 0.35);
+}
+html:not(.cine) .beat-studio .eyebrow {
+  align-self: end;
+}
+html:not(.cine) .studio-text {
+  max-width: 17ch;
+  font-size: clamp(2rem, 4.8vw, 5rem);
+}
+
+/* 03–05 · the work */
+html:not(.cine) .work-head {
+  display: grid;
+  justify-items: start;
+  gap: 1.1rem;
+  padding: clamp(3rem, 7vw, 6rem) var(--pad) 0;
+}
+html:not(.cine) .work-head .wall-lead {
+  color: var(--muted);
+}
+html:not(.cine) .beat-case {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: end;
+  padding-block: clamp(3rem, 6vw, 5.5rem);
+}
+/* the words stand where the picture is empty: left of the dairy, right of the agency, in both languages */
+.beat-still-case {
+  position: relative;
+  grid-area: 1 / 1 / auto / 10;
+  align-self: start;
+  margin: 0;
+}
+[dir="ltr"] .beat-case-start .beat-still-case,
+[dir="rtl"] .beat-case-end .beat-still-case {
+  grid-column: 4 / 13;
+}
+.still-shop {
+  aspect-ratio: 16 / 10;
+  border-radius: 4px;
+}
+.still-art {
+  position: absolute;
+  bottom: clamp(-4rem, -4vw, -1.5rem);
+  left: clamp(1rem, 3vw, 3rem);
+  width: clamp(6rem, 13vw, 12rem);
+  height: auto;
+  border: 5px solid var(--color-stone);
+  border-radius: 3px;
+  box-shadow: 0 24px 60px -18px rgb(0 0 0 / 0.8);
+  rotate: -3deg;
+  transition: rotate 0.6s var(--ease-out);
+}
+.beat-case-start .still-art {
+  inset-inline: auto;
+  left: auto;
+  right: clamp(1rem, 3vw, 3rem);
+  rotate: 3deg;
+}
+.beat-case:hover .still-art {
+  rotate: 0deg;
+}
+html:not(.cine) .case-panel {
+  position: relative;
+  z-index: 1;
+  grid-area: 1 / 8 / auto / 13;
+  width: auto;
+  margin-top: clamp(4rem, 9vw, 9rem);
+  padding: clamp(1.4rem, 2.6vw, 2.4rem);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--tone);
+  border-radius: 4px;
+  background: rgb(20 17 13 / 0.95);
+  box-shadow: 0 40px 90px -40px rgb(0 0 0 / 0.9);
+}
+html[dir="ltr"]:not(.cine) .beat-case-start .case-panel,
+html[dir="rtl"]:not(.cine) .beat-case-end .case-panel {
+  grid-column: 1 / 6;
+}
+html:not(.cine) .beat-build {
+  align-content: center;
+  min-height: min(92svh, 58vw);
+  margin-top: clamp(2rem, 5vw, 5rem);
+  overflow: hidden;
+}
+.beat-still-build {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.beat-still-build .still-img {
+  object-position: 74% 50%;
+}
+[dir="rtl"] .beat-still-build .still-img {
+  object-position: 26% 50%;
+}
+.beat-still-build::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(var(--bg), transparent 14%, transparent 86%, var(--bg)),
+    linear-gradient(to right, rgb(10 7 5 / 0.92), rgb(10 7 5 / 0.72) 34%, transparent 64%);
+}
+[dir="rtl"] .beat-still-build::after {
+  background:
+    linear-gradient(var(--bg), transparent 14%, transparent 86%, var(--bg)),
+    linear-gradient(to left, rgb(10 7 5 / 0.92), rgb(10 7 5 / 0.72) 34%, transparent 64%);
+}
+html:not(.cine) .beat-build .build-title {
+  font-size: clamp(3rem, 8vw, 8.6rem);
+}
+html:not(.cine) .beat-build .build-text {
+  color: var(--text);
+}
+
+/* 06 · the developer */
+html:not(.cine) .beat-dev {
+  min-height: min(100svh, 62vw);
+  overflow: hidden;
+}
+.beat-still-dev {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.beat-still-dev::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--bg), transparent 16%, transparent 55%, rgb(11 10 8 / 0.9));
+}
+.still-figure {
+  display: none;
+}
+html:not(.cine) .dev-line {
+  font-size: clamp(1.3rem, 2.4vw, 2.2rem);
+  line-height: 1.2;
+}
+html[lang="ar"]:not(.cine) .dev-line {
+  line-height: 1.55;
+}
+html:not(.cine) .dev-hint,
+html:not(.cine) .film-only {
+  display: none;
+}
+html:not(.cine) .reel-still-note {
+  padding: 1.4rem var(--pad) 0;
+  color: var(--muted);
+}
+
+/* the same writing that covers the wall of the last room, as sections */
+html:not(.cine) .beat-door {
+  display: none;
+}
+html:not(.cine) .writing {
+  padding: clamp(5rem, 11vw, 9rem) var(--pad) clamp(5.5rem, 8vw, 7rem);
+  /* lamps along the page: warm light that washes over a dark wall, now from one side, now from the other */
+  background:
+    radial-gradient(70rem 46rem at 0% 9%, rgb(255 166 77 / 0.13), transparent 70%),
+    radial-gradient(64rem 46rem at 100% 31%, rgb(255 166 77 / 0.11), transparent 70%),
+    radial-gradient(70rem 50rem at 4% 54%, rgb(255 166 77 / 0.12), transparent 70%),
+    radial-gradient(64rem 48rem at 100% 78%, rgb(255 181 69 / 0.13), transparent 70%);
+}
+html:not(.cine) .writing :is(section, footer) {
+  max-width: 88rem;
+  margin: 0 auto clamp(6rem, 13vw, 11rem);
+}
+html:not(.cine) .writing footer {
+  margin-bottom: 0;
+}
+html:not(.cine) .wall-item {
+  max-width: none;
+}
+html:not(.cine) .wall-big {
+  font-size: clamp(1.8rem, 3vw, 3rem);
+  line-height: 1;
+}
+html:not(.cine) .wall-title {
+  font-size: clamp(2.6rem, 5.4vw, 5.6rem);
+}
+html[lang="ar"]:not(.cine) .wall-big {
+  font-size: clamp(1.6rem, 2.5vw, 2.5rem);
+  line-height: 1.4;
+}
+html[lang="ar"]:not(.cine) .wall-title {
+  font-size: clamp(2.2rem, 4.4vw, 4.6rem);
+}
+/* each line of a list lights up along its top edge, like a window that somebody has reached */
+html:not(.cine) :is(.wall-service, .wall-step) {
+  position: relative;
+  padding-block: clamp(1.6rem, 3vw, 2.6rem);
+  border-top: 1px solid var(--line-strong);
+}
+html:not(.cine) :is(.wall-service, .wall-step)::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--color-lamp-hot));
+  box-shadow: 0 0 22px rgb(255 181 69 / 0.7);
+  transform: scaleX(0);
+  transform-origin: 0 0;
+  transition: transform 0.9s var(--ease-out);
+}
+[dir="rtl"]:not(.cine) :is(.wall-service, .wall-step)::before {
+  transform-origin: 100% 0;
+}
+html:not(.cine) :is(.wall-service, .wall-step):hover::before {
+  transform: none;
+}
+html:not(.cine) .still-hall {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 4px;
+}
+html:not(.cine) .still-hill {
+  width: 100vw;
+  height: clamp(12rem, 34vw, 32rem);
+  margin: 0 calc(50% - 50vw) clamp(2rem, 4vw, 3.5rem);
+  mask-image: linear-gradient(transparent, #000 45%, #000 70%, transparent);
+}
+.still-hill .still-img {
+  object-position: 50% 62%;
+}
+html:not(.cine) .still-door {
+  display: none;
+}
+html:not(.cine) .wall-foot :is(.socials-detailed, .wall-end) {
+  max-width: none;
+}
+
+@media (min-width: 900px) {
+  /* titles keep their place on one side while the writing passes on the other */
+  html:not(.cine) .writing section:has(> .wall-service) {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: clamp(2.5rem, 6vw, 6.5rem);
+  }
+  html:not(.cine) .writing section:has(> .wall-service) > .wall-head {
+    grid-row: 1 / span 12;
+    position: sticky;
+    top: 7rem;
+    align-self: start;
+  }
+  html:not(.cine) .writing section:has(> .wall-service) > .wall-service {
+    grid-column: 2;
+  }
+  html:not(.cine) .wall-design {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: clamp(2.5rem, 6vw, 6.5rem);
+    grid-template-rows: auto auto auto 1fr;
+  }
+  html:not(.cine) .wall-design > :not(.still-hall) {
+    grid-column: 1;
+  }
+  html:not(.cine) .wall-design .still-hall {
+    grid-area: 1 / 2 / span 4 / auto;
+  }
+  html:not(.cine) .writing section:has(> .wall-step) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(2rem, 5vw, 5rem);
+  }
+  html:not(.cine) .writing section:has(> .wall-step) > .wall-head {
+    grid-column: 1 / -1;
+    margin-bottom: clamp(2.5rem, 5vw, 4.5rem);
+  }
+  html:not(.cine) .wall-no {
+    font-size: clamp(3.4rem, 6vw, 6rem);
+  }
+  html:not(.cine) .wall-about {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: clamp(2.5rem, 6vw, 6.5rem);
+  }
+  html:not(.cine) .wall-about > .eyebrow {
+    grid-column: 1 / -1;
+  }
+  html:not(.cine) .wall-about > .wall-statement {
+    grid-area: 2 / 1 / span 2 / auto;
+  }
+  html:not(.cine) .wall-about > :is(.wall-lead, .wall-text) {
+    grid-column: 2;
+  }
+  html:not(.cine) .wall-contact {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: clamp(2.5rem, 6vw, 6.5rem);
+  }
+  html:not(.cine) .wall-contact > :not(.contact-grid) {
+    grid-column: 1;
+  }
+  /* the door of the last room, for whoever is about to knock */
+  html:not(.cine) .still-door {
+    display: block;
+    width: 100%;
+    min-height: 15rem;
+    margin-top: 1rem;
+    border-radius: 4px;
+  }
+  html:not(.cine) .wall-contact > .contact-grid {
+    grid-area: 1 / 2 / span 4 / auto;
+    max-width: none;
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 899px) {
+  html:not(.cine) .city-top {
+    max-width: 100%;
+  }
+  html:not(.cine) .pins {
+    grid-row: 6;
+    justify-self: start;
+  }
+  html:not(.cine) .beat-studio,
+  html:not(.cine) .beat-case {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html:not(.cine) .still-arch {
+    grid-row: auto;
+    width: min(100%, 21rem);
+    margin-bottom: 1.6rem;
+  }
+  html:not(.cine) .beat-case {
+    padding-inline: 0;
+  }
+  html[dir]:not(.cine) :is(.beat-case-start, .beat-case-end) .beat-still-case,
+  html[dir]:not(.cine) :is(.beat-case-start, .beat-case-end) .case-panel {
+    grid-area: auto;
+  }
+  .still-shop {
+    aspect-ratio: 5 / 4;
+    border-radius: 0;
+  }
+  html:not(.cine) .case-panel {
+    margin: -1.6rem var(--pad) 0;
+  }
+  .still-art {
+    bottom: 2.4rem;
+    left: 1rem;
+    width: 5.4rem;
+    border-width: 3px;
+  }
+  .beat-case-start .still-art {
+    right: 1rem;
+  }
+  html:not(.cine) .wall-head {
+    margin-bottom: 2.4rem;
+  }
+  html:not(.cine) .beat-build {
+    align-content: end;
+    min-height: 88svh;
+  }
+  .beat-still-build::after,
+  [dir="rtl"] .beat-still-build::after {
+    background: linear-gradient(var(--bg), transparent 14%, transparent 30%, rgb(10 7 5 / 0.9) 68%, var(--bg));
+  }
+  html:not(.cine) .beat-dev {
+    min-height: 0;
+    padding-top: 0;
+  }
+  .beat-still-dev {
+    position: relative;
+    z-index: 0;
+    aspect-ratio: 4 / 5;
+    margin-inline: calc(var(--pad) * -1);
+  }
+  .beat-still-dev .still-wide {
+    display: none;
+  }
+  .still-figure {
+    display: block;
+  }
+  html:not(.cine) .dev-caption {
+    position: relative;
+    z-index: 1;
+    margin-top: -2.5rem;
   }
 }
 
@@ -1915,7 +2338,232 @@ html[lang="ar"] .cursor-ring span {
   background: var(--accent);
 }
 
-/* opening title — only with JavaScript, never under reduced motion, and never stuck */
+/* ------------------------------------------------------------------ the two ways in */
+/* the first thing a visit sees (components/experience/EntryChoice.tsx), only while html.choosing */
+
+.entry {
+  display: none;
+}
+html.choosing {
+  overflow: hidden;
+}
+.choosing .entry {
+  --look-x: 0;
+  --look-y: 0;
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: clamp(1rem, 3vh, 2.2rem);
+  padding: 1.1rem var(--pad) clamp(1.4rem, 4vh, 2.6rem);
+  overflow-y: auto;
+  background:
+    radial-gradient(60% 55% at 50% 108%, rgb(255 181 69 / 0.2), rgb(255 181 69 / 0)),
+    var(--bg);
+  transition: opacity 0.45s 0.3s;
+}
+.entry:focus {
+  outline: none;
+}
+.entry-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.entry-head {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  text-align: center;
+}
+.entry-title {
+  font: 800 clamp(2.4rem, 6.4vw, 5.8rem)/0.9 var(--font-display);
+  font-stretch: 78%;
+  letter-spacing: -0.03em;
+}
+html[lang="ar"] .entry-title {
+  font-size: clamp(2.1rem, 5vw, 4.4rem);
+  font-weight: 700;
+  font-stretch: 100%;
+  line-height: 1.35;
+}
+.entry-lead {
+  max-width: 36rem;
+  color: var(--muted);
+  text-wrap: balance;
+}
+.entry-doors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 24rem));
+  grid-auto-rows: minmax(0, 40rem);
+  align-content: center;
+  justify-content: center;
+  gap: clamp(1.4rem, 5vw, 5rem);
+  min-height: 0;
+}
+.entry-door {
+  display: grid;
+  grid-template-rows: minmax(8rem, 1fr) auto;
+  gap: 1.2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  perspective: 60rem;
+  transition: opacity 0.5s;
+}
+/* an arched window, like every window of this city; dim until somebody comes close */
+.entry-window {
+  position: relative;
+  justify-self: center;
+  height: 100%;
+  min-height: 0;
+  max-width: 100%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 100vw 100vw 4px 4px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  transition:
+    transform 0.9s var(--ease-out),
+    box-shadow 0.6s;
+}
+.entry-window::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(to top, rgb(11 10 8 / 0.7), rgb(11 10 8 / 0) 45%);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.entry-window img {
+  object-fit: cover;
+  filter: brightness(0.72) saturate(0.85);
+  scale: 1.08;
+  transition:
+    filter 0.7s,
+    scale 1.6s var(--ease-out);
+}
+.entry-door-simple .entry-window img {
+  object-position: 50% 60%;
+}
+/* the 3D window has depth: it turns toward the pointer and the corridor behind it moves the other way */
+.entry-door-film .entry-window {
+  transform: rotateY(calc(var(--look-x) * 9deg)) rotateX(calc(var(--look-y) * -6deg));
+}
+.entry-door-film .entry-window img {
+  scale: 1.2;
+  translate: calc(var(--look-x) * -3%) calc(var(--look-y) * -3%);
+}
+.entry-tag {
+  position: absolute;
+  bottom: 0.9rem;
+  inset-inline: 0;
+  z-index: 1;
+  color: var(--color-lamp-hot);
+  font: 800 clamp(2.4rem, 5vw, 4.2rem)/0.9 var(--font-display);
+  font-stretch: 78%;
+  text-align: center;
+}
+.entry-label {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: center;
+}
+.entry-name {
+  font: 700 clamp(1.2rem, 1.9vw, 1.6rem)/1.2 var(--font-display);
+}
+html[lang="ar"] .entry-name {
+  line-height: 1.5;
+}
+.entry-kind {
+  display: none;
+}
+.entry-text {
+  max-width: 22rem;
+  line-height: 1.45;
+}
+html[lang="ar"] .entry-text {
+  line-height: 1.7;
+}
+.entry-note {
+  color: var(--muted);
+}
+.entry-door:is(:hover, :focus-visible) .entry-window {
+  box-shadow: 0 0 90px -10px rgb(255 181 69 / 0.55);
+}
+.entry-door:is(:hover, :focus-visible) .entry-window img {
+  filter: none;
+}
+.entry-door:is(:hover, :focus-visible) .entry-name {
+  color: var(--color-lamp-hot);
+}
+.entry-door:focus-visible {
+  outline-offset: 0.8rem;
+}
+/* the chosen window opens, the other one goes dark */
+.entry[data-leaving="film"] .entry-door-simple,
+.entry[data-leaving="simple"] .entry-door-film,
+.entry[data-leaving] :is(.entry-head, .entry-label, .entry-top) {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.entry[data-leaving="film"] .entry-door-film .entry-window,
+.entry[data-leaving="simple"] .entry-door-simple .entry-window {
+  transform: scale(1.5);
+  transition-duration: 0.75s;
+}
+.choosing .entry[data-leaving] {
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+/* the film opens on black: keep the room dark behind the last of the window */
+.choosing:has(.entry[data-leaving="film"]) body > :not(.entry) {
+  visibility: hidden;
+}
+
+@media (max-width: 599px) and (orientation: portrait) {
+  /* on a phone the windows stand one above the other, each beside its words */
+  .choosing .entry {
+    gap: clamp(1rem, 3.4vh, 2.4rem);
+  }
+  .entry-head {
+    justify-items: start;
+    text-align: start;
+  }
+  .entry-doors {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(0, 15.5rem);
+    align-content: center;
+    gap: clamp(1rem, 3vh, 1.8rem);
+  }
+  .entry-door {
+    grid-template: minmax(0, 1fr) / minmax(0, 9fr) minmax(0, 12fr);
+    align-items: center;
+    gap: 1.2rem;
+    text-align: start;
+  }
+  .entry-window {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 5;
+  }
+  .entry-label {
+    justify-items: start;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .entry-lead,
+  .entry-text {
+    display: none;
+  }
+}
+
+/* opening title of the film — only once it is chosen, and never stuck */
 .preloader {
   display: none;
 }
@@ -1927,6 +2575,7 @@ html[lang="ar"] .cursor-ring span {
   place-items: center;
   animation: pl-failsafe 0.6s 7s forwards;
 }
+.js:not(.cine) .preloader,
 .preloader[hidden] {
   display: none !important;
 }

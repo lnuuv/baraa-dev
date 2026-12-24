@@ -29,11 +29,54 @@ function studyModel() {
   return merge(parts);
 }
 
+/** The study model on paper: its elevation or its plan, in thin lines on dark board. */
+function drawing(kind: "elevation" | "plan") {
+  const [W, H] = [512, 704];
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const c = canvas.getContext("2d") as CanvasRenderingContext2D;
+  c.fillStyle = "#17110c";
+  c.fillRect(0, 0, W, H);
+  const line = (alpha: number, width: number, path: (p: CanvasRenderingContext2D) => void) => {
+    c.strokeStyle = `rgba(255, 214, 160, ${alpha})`;
+    c.lineWidth = width;
+    c.beginPath();
+    path(c);
+    c.stroke();
+  };
+  const [x, half, inner] = [W / 2, 150, 90];
+  const axes = kind === "elevation" ? [x - half, x, x + half] : [x - half, x - inner, x, x + inner, x + half];
+  for (const a of axes) line(0.16, 1, (p) => (p.moveTo(a, 60), p.lineTo(a, H - 60)));
+  if (kind === "elevation") {
+    const [ground, spring] = [560, 335];
+    line(0.16, 1, (p) => (p.moveTo(50, spring), p.lineTo(W - 50, spring)));
+    line(0.8, 2.5, (p) => (p.moveTo(40, ground), p.lineTo(W - 40, ground)));
+    for (const r of [half, inner]) line(0.75, 2.5, (p) => (p.moveTo(x - r, ground), p.lineTo(x - r, spring), p.arc(x, spring, r, Math.PI, 0), p.lineTo(x + r, ground)));
+    // the joints of the arch, and the four steps
+    for (let i = 1; i < 9; i++) line(0.4, 1.5, (p) => (p.moveTo(x - Math.cos((i / 9) * Math.PI) * inner, spring - Math.sin((i / 9) * Math.PI) * inner), p.lineTo(x - Math.cos((i / 9) * Math.PI) * half, spring - Math.sin((i / 9) * Math.PI) * half)));
+    for (let i = 1; i < 5; i++) line(0.5, 1.5, (p) => (p.moveTo(x - inner, ground - i * 27), p.lineTo(x + inner, ground - i * 27)));
+    line(0.5, 1.5, (p) => p.arc(x, ground - 4 * 27 - 39, 39, 0, Math.PI * 2));
+  } else {
+    const [a, b] = [250, 340];
+    for (const s of [-1, 1]) line(0.75, 2.5, (p) => p.rect(s < 0 ? x - half : x + inner, a, half - inner, b - a));
+    line(0.35, 1.5, (p) => (p.moveTo(x - inner, a), p.lineTo(x + inner, a), p.moveTo(x - inner, b), p.lineTo(x + inner, b)));
+    for (let i = 1; i < 5; i++) line(0.5, 1.5, (p) => (p.moveTo(x - inner, b + i * 42), p.lineTo(x + inner, b + i * 42)));
+    line(0.5, 1.5, (p) => (p.moveTo(x - inner, b), p.lineTo(x - inner, b + 168), p.moveTo(x + inner, b), p.lineTo(x + inner, b + 168)));
+    line(0.5, 1.5, (p) => p.arc(x, (a + b) / 2, 39, 0, Math.PI * 2));
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
 /**
  * The final room: one tall, quiet space. Concrete side walls like the corridor, a long slot of night
  * sky, a pale stone floor, and the far wall in warm plaster, washed from a trough of light at its foot —
- * the writing rises out of that light. On a plinth, a study model turns while the 3D work is on the
- * wall. In the right-hand wall, the door that leads home.
+ * the writing rises out of that light. On a plinth, a study model turns while the steps from the empty
+ * plot to the open door are on the wall; its drawings hang on the left, and more of them lie rolled up on
+ * a bench. In the right-hand wall, the door that leads home.
  */
 function buildRoom(lib: Library, arabic: boolean) {
   const kit = new Kit("room");
@@ -100,10 +143,34 @@ function buildRoom(lib: Library, arabic: boolean) {
   model.add(new THREE.Mesh(geo, clay), new THREE.LineSegments(kit.own(new THREE.WireframeGeometry(geo)), wire));
   kit.add(model);
 
+  /* ------------------------------------------------ its drawings, and a bench */
+  for (const [x, kind] of [[106.4, "elevation"], [109, "plan"]] as const) {
+    const [w, h, y] = [1.6, 2.2, 2.3];
+    kit.boxes([{ min: [x - w / 2 - 0.05, y - h / 2 - 0.05, z0], max: [x + w / 2 + 0.05, y + h / 2 + 0.05, z0 + 0.05] }], bronze);
+    kit.plane([x, y, z0 + 0.054], [w, h], "+z", kit.own(glowMaterial("#ffffff", 0.55, kit.own(drawing(kind)))));
+  }
+  const bz = -side * 6.75;
+  const bx = 113.6;
+  kit.boxes(
+    [
+      { min: [bx - 1.7, 0.36, bz - 0.26], max: [bx + 1.7, 0.46, bz + 0.26] },
+      { min: [bx - 1.35, 0, bz - 0.2], max: [bx - 1.05, 0.36, bz + 0.2] },
+      { min: [bx + 1.05, 0, bz - 0.2], max: [bx + 1.35, 0.36, bz + 0.2] },
+    ],
+    stone,
+    TILE.limestone
+  );
+  const paper = lib.plain(Z, { color: "#cdbb9c", roughness: 0.8, metalness: 0 });
+  const roll = (x: number, z: number, y: number, r: number, long: number, turn: number) =>
+    new THREE.CylinderGeometry(r, r, long, 18, 1).rotateZ(Math.PI / 2).rotateY(turn).translate(x, 0.46 + y, z);
+  kit.add(new THREE.Mesh(kit.own(merge([roll(bx - 0.5, bz - 0.06, 0.045, 0.045, 0.92, 0.08), roll(bx - 0.42, bz + 0.05, 0.038, 0.038, 0.8, 0.02), roll(bx - 0.47, bz - 0.005, 0.112, 0.036, 0.86, -0.12)])), paper));
+
   /* ------------------------------------------------ the exit door */
   const f = 0.07;
   kit.boxes(
     [
+      // the threshold: the wall is thick, so the floor needs a piece of its own here
+      { min: [E.x0, -0.1, z1], max: [E.x1, 0.006, z1 + 0.43] },
       { min: [E.x0 - f, 0, z1 - 0.04], max: [E.x0, E.h + f, z1 + 0.44] },
       { min: [E.x1, 0, z1 - 0.04], max: [E.x1 + f, E.h + f, z1 + 0.44] },
       { min: [E.x0 - f, E.h, z1 - 0.04], max: [E.x1 + f, E.h + f, z1 + 0.44] },
@@ -171,7 +238,7 @@ export default function Room({ lib, arabic }: { lib: Library; arabic: boolean })
   }, [built, gl]);
   const L = cameraTrack().labels;
   useFrame(() => {
-    if (built.kit.show(world.glass > 0.001 && world.time < L.LANE_WALK)) built.update();
+    if (built.kit.show(world.wall > 0.001 && world.time < L.DOORWAY)) built.update();
   });
   return <primitive object={built.kit.root} />;
 }

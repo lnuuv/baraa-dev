@@ -20,12 +20,15 @@ export interface TierSettings {
   details: boolean;
   /** Procedural material resolution. */
   texture: number;
+  /** Grains of sand the figure turns into, and dust clouds where the wall falls. */
+  grains: number;
+  dust: number;
 }
 
 export const TIERS: Record<Tier, TierSettings> = {
-  high: { dpr: 1.75, bloom: true, shadows: true, city: 1, farLights: 14000, details: true, texture: 1024 },
-  balanced: { dpr: 1.35, bloom: false, shadows: true, city: 0.7, farLights: 9000, details: true, texture: 1024 },
-  low: { dpr: 1, bloom: false, shadows: false, city: 0.4, farLights: 5000, details: false, texture: 512 },
+  high: { dpr: 1.75, bloom: true, shadows: true, city: 1, farLights: 14000, details: true, texture: 1024, grains: 60000, dust: 46 },
+  balanced: { dpr: 1.35, bloom: false, shadows: true, city: 0.7, farLights: 9000, details: true, texture: 1024, grains: 42000, dust: 34 },
+  low: { dpr: 1, bloom: false, shadows: false, city: 0.4, farLights: 5000, details: false, texture: 512, grains: 14000, dust: 16 },
 };
 
 const order: Tier[] = ["low", "balanced", "high"];

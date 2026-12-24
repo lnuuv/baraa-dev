@@ -1,8 +1,10 @@
+import Image from "next/image";
 import type { ReactNode } from "react";
 import AmmanTime from "@/components/ui/AmmanTime";
 import ContactForm from "@/components/ui/ContactForm";
 import SocialLinks from "@/components/ui/SocialLinks";
 import type { Copy } from "@/content/copy";
+import { stills } from "@/lib/stills";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -27,58 +29,16 @@ function Item({ children, className = "", ...rest }: { children: ReactNode; clas
 }
 
 /**
- * Everything written on the wall of the final room: services, 3D, process, about, tools, contact and
- * what a page would call its footer. In the film the column travels up the 3D wall with the scroll
+ * Everything written on the wall of the final room: process, about, tools, contact and what a page would
+ * call its footer (the services are on the stones before it, StoneText.tsx). In the film the column travels up the 3D wall with the scroll
  * (lib/cinematic/wall.ts); in the still version it is simply the rest of the page.
  */
 export default function WallText({ t }: { t: Copy }) {
-  const count = t.services.floors.length;
   return (
     <div className="wall" data-wall>
       <div className="wall-column" data-wall-column>
-        <section aria-labelledby="services-title">
-          <Item id="services" data-chapter="services" className="wall-head">
-            <p className="eyebrow" data-eyebrow>
-              {t.services.eyebrow}
-            </p>
-            <h2 id="services-title" className="wall-title" data-lines>
-              {t.services.title}
-            </h2>
-            <p className="wall-lead" data-reveal>
-              {t.services.intro}
-            </p>
-          </Item>
-          {t.services.floors.map(([floor, title, text], i) => (
-            <Item key={title} className="wall-service">
-              <p className="wall-note mono">
-                <span className="wall-count" dir="ltr">
-                  {pad(i + 1)} / {pad(count)}
-                </span>
-                <span>{floor}</span>
-              </p>
-              <h3 className="wall-big">{title}</h3>
-              <p className="wall-text">{text}</p>
-            </Item>
-          ))}
-        </section>
-
-        <section aria-labelledby="design-title">
-          <Item id="design" data-chapter="design" data-wall-model className="wall-design">
-            <p className="eyebrow" data-eyebrow>
-              {t.design.eyebrow}
-            </p>
-            <h2 id="design-title" className="wall-title">
-              {t.design.title}
-            </h2>
-            <p className="wall-lead">{t.design.big}</p>
-            <p className="wall-text">
-              {t.design.text} <span className="film-only">{t.design.live}</span>
-            </p>
-          </Item>
-        </section>
-
         <section aria-labelledby="process-title">
-          <Item id="process" data-chapter="process" className="wall-head">
+          <Item id="process" data-chapter="process" data-wall-model className="wall-head">
             <p className="eyebrow" data-eyebrow>
               {t.process.eyebrow}
             </p>
@@ -90,7 +50,7 @@ export default function WallText({ t }: { t: Copy }) {
             </p>
           </Item>
           {t.process.steps.map(([title, text], i) => (
-            <Item key={title} className="wall-step">
+            <Item key={title} data-wall-model className="wall-step">
               <span className="wall-no" aria-hidden="true">
                 {pad(i + 1)}
               </span>
@@ -161,11 +121,18 @@ export default function WallText({ t }: { t: Copy }) {
               <span className="wall-ask">{t.contact.ask}</span> <span>{t.contact.title}</span>
             </h2>
             <p className="wall-text">{t.contact.intro}</p>
+            <div className="beat-still still-door" aria-hidden="true" data-still>
+              <Image className="still-img" src={stills.door} alt="" width={1600} height={900} sizes="50vw" data-still-img />
+            </div>
             <ContactForm t={t.contact.form} send={t.cursor.send} />
           </Item>
         </section>
 
         <footer>
+          {/* the simple page ends where it began, over the city */}
+          <div className="beat-still still-hill" aria-hidden="true" data-still>
+            <Image className="still-img" src={stills.city} alt="" width={1600} height={900} sizes="(max-aspect-ratio: 1/1) 120vw, 100vw" data-still-img />
+          </div>
           <Item id="direct" className="wall-foot">
             <h2 className="wall-statement">{t.footer.title}</h2>
             <SocialLinks t={t.social} detailed />

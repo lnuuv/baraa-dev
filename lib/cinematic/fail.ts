@@ -13,11 +13,15 @@ export function failFilm(reason: unknown, forGood = false) {
 
 /** Having the WebGL 2 classes is not the same as having a graphics card that will answer. */
 export function canDraw(): boolean {
-  try {
-    const gl = document.createElement("canvas").getContext("webgl2");
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
-    return Boolean(gl);
-  } catch {
-    return false;
+  if (answer === null) {
+    try {
+      const gl = document.createElement("canvas").getContext("webgl2");
+      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+      answer = Boolean(gl);
+    } catch {
+      answer = false;
+    }
   }
+  return answer;
 }
+let answer: boolean | null = null;

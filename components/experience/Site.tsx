@@ -1,4 +1,5 @@
 import CinematicFilm from "@/components/cinematic/CinematicFilm";
+import EntryChoice from "@/components/experience/EntryChoice";
 import Experience from "@/components/experience/Experience";
 import Header from "@/components/ui/Header";
 import WhatsAppButton from "@/components/ui/WhatsAppButton";
@@ -15,6 +16,7 @@ export default function Site({ lang }: { lang: Lang }) {
   const ar = lang === "ar";
   return (
     <>
+      <EntryChoice t={t} />
       <a href="#work" className="skip">
         {t.skip}
       </a>

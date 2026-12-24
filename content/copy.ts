@@ -14,10 +14,16 @@ const en = {
   brandAria: "Albaraa Ammar, back to top",
   nav: { aria: "Main", menu: "Menu", work: "Work", services: "Services", process: "Process", about: "About", cta: "Start a project", switchAria: "Read this site in Arabic" },
   preloader: { line: "Switching the lights on", aria: "Loading" },
+  entry: {
+    title: "Two ways in",
+    lead: "The same work and the same words. Choose how to see them; you can switch at any time.",
+    film: { name: "Enhanced experience", text: "Walk through Amman at night. Your scroll moves the camera.", note: "Heavier · best on a computer" },
+    simple: { name: "Simplified experience", text: "One page to read, with pictures from the same walk.", note: "Light · good on a phone" },
+  },
   hud: {
     scene: "Scene",
     local: "Amman",
-    scenes: { services: "Services", design: "3D design", process: "Process", about: "About", tools: "Tools", contact: "Contact" },
+    scenes: { process: "Process", about: "About", tools: "Tools", contact: "Contact" },
   },
   cursor: { open: "Open", view: "View", send: "Send" },
   hero: {
@@ -75,13 +81,13 @@ const en = {
     skip: "Skip the film",
     skipAria: "Skip the film and go to the services",
     scroll: "Scroll to walk in",
-    beats: { city: "The city", studio: "The studio", corridor: "The corridor", marj: "Marj Al-Hamam", agency: "AM Agency", yours: "Your build", developer: "The developer", room: "The room", door: "The way out" },
+    beats: { city: "The city", studio: "The studio", corridor: "The corridor", marj: "Marj Al-Hamam", agency: "AM Agency", yours: "Your build", developer: "The developer", services: "Services", room: "The room", door: "The way out" },
     developer: {
       eyebrow: "Freelance web developer · Amman",
       line: "The person you talk to is the person building your site.",
       hint: "Move your pointer to move the light",
       hintTouch: "Tap to move the light",
-      alt: "A stylised 3D figure of Albaraa: short dark wavy hair, a black polo shirt and light jeans, hands in pockets, standing at the end of a concrete corridor in front of a glowing wall of frosted glass.",
+      alt: "A 3D block character of Albaraa: dark hair made of cubes, a square smiling face, a black polo shirt and light jeans, hands in pockets, standing at the end of a concrete corridor in front of a lit plaster wall with his name on it.",
     },
     overview: "Project overview",
     role: "My role",
@@ -89,7 +95,7 @@ const en = {
     visit: "Visit website",
     build: { note: "Project 3 · Under construction", title: "Your build", line: "The next building on this street is yours.", cta: "Start the build" },
     door: { eyebrow: "The way out", title: "Through this door, back to Amman.", cta: "Open the door" },
-    still: "A still of the film. Motion is off, or this browser cannot draw it.",
+    still: "The night scenes on this page are frames from the 3D version.",
   },
   controls: {
     aria: "Viewing options",
@@ -115,7 +121,7 @@ const en = {
     title: "3D Design & Blender",
     big: "Some things are easier to understand when you can walk around them.",
     text: "I use Blender to shape objects, products and spaces, then bring 3D to the web, where visitors can move through it instead of looking at a picture.",
-    live: "This room is one example of that last part: your browser is drawing it live.",
+    live: "This stone is one example of that last part: your browser is drawing it live.",
   },
   process: {
     eyebrow: "Process",
@@ -209,10 +215,16 @@ const ar: Copy = {
   brandAria: "البراء عمّار، العودة إلى الأعلى",
   nav: { aria: "الرئيسية", menu: "القائمة", work: "الأعمال", services: "الخدمات", process: "آلية العمل", about: "نبذة", cta: "ابدأ مشروعك", switchAria: "قراءة الموقع بالإنجليزية" },
   preloader: { line: "نُشعل الأنوار", aria: "جارٍ التحميل" },
+  entry: {
+    title: "طريقتان للدخول",
+    lead: "الأعمال نفسها والكلام نفسه. اختر كيف تراها، ويمكنك التبديل في أي وقت.",
+    film: { name: "التجربة المحسّنة", text: "تمشي في عمّان ليلاً، والتمرير هو ما يحرّك الكاميرا.", note: "أثقل · الأفضل على الحاسوب" },
+    simple: { name: "التجربة المبسّطة", text: "صفحة واحدة للقراءة، مع صور من الجولة نفسها.", note: "خفيفة · مناسبة للهاتف" },
+  },
   hud: {
     scene: "المشهد",
     local: "عمّان",
-    scenes: { services: "الخدمات", design: "تصميم 3D", process: "آلية العمل", about: "نبذة", tools: "الأدوات", contact: "تواصل" },
+    scenes: { process: "آلية العمل", about: "نبذة", tools: "الأدوات", contact: "تواصل" },
   },
   cursor: { open: "افتح", view: "شاهد", send: "أرسل" },
   hero: {
@@ -270,13 +282,13 @@ const ar: Copy = {
     skip: "تخطَّ الفيلم",
     skipAria: "تخطَّ الفيلم وانتقل إلى الخدمات",
     scroll: "مرّر لتدخل",
-    beats: { city: "المدينة", studio: "الاستوديو", corridor: "الممر", marj: "مرج الحمام", agency: "AM Agency", yours: "مشروعك", developer: "المطوّر", room: "الغرفة", door: "طريق الخروج" },
+    beats: { city: "المدينة", studio: "الاستوديو", corridor: "الممر", marj: "مرج الحمام", agency: "AM Agency", yours: "مشروعك", developer: "المطوّر", services: "الخدمات", room: "الغرفة", door: "طريق الخروج" },
     developer: {
       eyebrow: "مطوّر ويب مستقل · عمّان",
       line: "الشخص الذي تتحدث معه هو نفسه من يبني موقعك.",
       hint: "حرّك المؤشر لتحريك الضوء",
       hintTouch: "انقر لتحريك الضوء",
-      alt: "مجسّم ثلاثي الأبعاد للبراء: شعر داكن قصير ومموّج، وقميص بولو أسود، وجينز فاتح، ويداه في جيبيه، يقف في آخر ممر خرساني أمام جدار مضيء من الزجاج المصنفر.",
+      alt: "شخصية البراء ثلاثية الأبعاد على شكل مكعّبات: شعر داكن، ووجه مربّع مبتسم، وقميص بولو أسود، وجينز فاتح، ويداه في جيبيه، يقف في آخر ممر خرساني أمام جدار جصّي مضاء مكتوب عليه اسمه.",
     },
     overview: "نظرة عامة على المشروع",
     role: "دوري",
@@ -284,7 +296,7 @@ const ar: Copy = {
     visit: "زيارة الموقع",
     build: { note: "المشروع 3 · قيد الإنشاء", title: "مشروعك", line: "المبنى التالي في هذا الشارع لك.", cta: "ابدأ البناء" },
     door: { eyebrow: "طريق الخروج", title: "من هذا الباب، عودةً إلى عمّان.", cta: "افتح الباب" },
-    still: "لقطة ثابتة من الفيلم. الحركة متوقفة، أو أن هذا المتصفح لا يستطيع عرضه.",
+    still: "مشاهد الليل في هذه الصفحة لقطات من النسخة ثلاثية الأبعاد.",
   },
   controls: {
     aria: "خيارات العرض",
@@ -310,7 +322,7 @@ const ar: Copy = {
     title: "تصميم 3D وBlender",
     big: "بعض الأشياء تُفهم أكثر حين تستطيع أن تدور حولها.",
     text: "أستخدم Blender لتشكيل المجسّمات والمنتجات والمساحات، ثم أنقل ثلاثي الأبعاد إلى الويب ليتحرك الزائر داخله بدل أن يكتفي بصورة.",
-    live: "هذه الغرفة مثال على الجزء الأخير: متصفحك يرسمها الآن مباشرة.",
+    live: "هذا الحجر مثال على الجزء الأخير: متصفحك يرسمه الآن مباشرة.",
   },
   process: {
     eyebrow: "آلية العمل",

@@ -7,18 +7,19 @@ import { FIGURE } from "@/lib/cinematic/layout";
 import { world } from "@/lib/world";
 
 /** Candela of the key light over the developer. */
-const KEY = 46;
+const KEY = 30;
 
 /**
- * The key light over the developer: from above, in front and to one side, with a real shadow. It is
+ * The key light over the developer: from in front, a little above
+ * his eyes and to one side (low enough to reach them under the brow), with a real shadow. It is
  * part of the scene from the very first frame, because adding a light later makes three.js recompile
  * every lit material. Its shadow is only drawn while he is in view.
  */
 export default function FigureLight({ shadows }: { shadows: boolean }) {
   const light = useMemo(() => {
-    const l = new THREE.SpotLight("#ffe2c4", 0, 12, 0.4, 0.75, 2);
-    l.position.set(FIGURE.x - 3.4, 4.2, 1.9);
-    l.target.position.set(FIGURE.x, 0.95, 0);
+    const l = new THREE.SpotLight("#fff4ec", 0, 12, 0.4, 0.75, 2);
+    l.position.set(FIGURE.x - 3.5, 2.9, 1.7);
+    l.target.position.set(FIGURE.x, 1.05, 0);
     l.castShadow = shadows;
     l.shadow.mapSize.set(1024, 1024);
     l.shadow.bias = -0.0003;
