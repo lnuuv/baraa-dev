@@ -4,11 +4,12 @@ import Cursor from "./Cursor";
 import Hud from "./Hud";
 import Preloader from "./Preloader";
 import SceneManager from "./SceneManager";
+import Sound from "./Sound";
 import ViewControls from "./ViewControls";
 
 /**
  * Everything that makes the page a film rather than a document: the opening title, the HUD, the
- * cursor and the scroll choreography. The 3D stage itself lives inside the film section
+ * cursor, the scroll choreography and the sound. The 3D stage itself lives inside the film section
  * (components/cinematic). The content is server-rendered HTML and works without any of this.
  */
 export default function Experience({ t, ar }: { t: Copy; ar: boolean }) {
@@ -19,6 +20,7 @@ export default function Experience({ t, ar }: { t: Copy; ar: boolean }) {
       <ViewControls t={t.controls} />
       <Cursor />
       <SceneManager ar={ar} />
+      <Sound />
     </>
   );
 }

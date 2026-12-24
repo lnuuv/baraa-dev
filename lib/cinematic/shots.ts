@@ -80,6 +80,9 @@ function windowShots(id: string, cx: number, side: 1 | -1, walk: number, near: Z
 
 const [marj, agency, yours] = OPENINGS;
 
+/** How long the wall holds after the camera has stopped before it, until its middle bursts. */
+export const BURST = 3.05;
+
 /** How long the camera waits for the last pieces to come to rest. */
 export const FALL_HOLD = 0.9;
 

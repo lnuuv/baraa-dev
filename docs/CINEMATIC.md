@@ -156,7 +156,25 @@ The figure is built by a script in this repository too (section 5). The
 project artwork on the shop poster and the agency screens is the real
 artwork in `public/projects`. Each scene is one module and can be exchanged for a GLB on its own.
 
-## 7. Checking changes
+## 7. The sound
+
+`lib/sound/score.ts` says what is heard where, on the timeline of section 3:
+
+- the **air** is the quiet base under everything, slightly different in every scene;
+- a **loop** belongs to a place and is as loud as the camera is near it, forwards and backwards;
+- a **shot** is one sound at one moment (a crack in the wall, a written stone, the last door). It plays on
+  the way forward only, and not when a link jumps past it.
+
+`lib/sound/player.ts` reads the score against `world.time`. It fetches a file about five units before it is
+needed and drops it seven units after, because decoded sound is large: at most about 70 MB is held at once.
+`lib/sound/switch.ts` holds the audio context and the mute setting; the click on the 3D version unlocks it.
+
+Albaraa chose every sound and level by ear, so change them only with him. The files and their sources are in
+`assets/sounds/README.md`. A loop file carries 0.2 s of itself before and after its round (`PAD`).
+
+`?debug` also exposes `window.__sound`: `state()` lists what is playing and held, `heard` what has played.
+
+## 8. Checking changes
 
 `?debug` exposes `window.__film` (`labels`, `go(label, offset)`, `read(…)`, `world`), and
 `?quality=high|balanced|low` pins a tier.

@@ -2201,7 +2201,7 @@ fieldset.field {
   display: flex;
   align-items: center;
   gap: 1.4rem;
-  padding-inline-end: 10rem;
+  padding-inline-end: 13rem;
   color: var(--text);
   font: 500 0.66rem var(--font-mono);
   letter-spacing: 0.12em;

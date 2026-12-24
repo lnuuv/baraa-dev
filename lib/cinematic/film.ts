@@ -16,7 +16,7 @@ import { SplitText } from "gsap/SplitText";
 import { getLenis } from "@/lib/scroll";
 import { world } from "@/lib/world";
 import { cameraTrack } from "./camera";
-import { ANCHORS, BEATS, FALL_HOLD, READ_UNITS, SHOTS } from "./shots";
+import { ANCHORS, BEATS, BURST, FALL_HOLD, READ_UNITS, SHOTS } from "./shots";
 import { STONES, stoneLabel } from "./stones";
 import { buildWallTrack, type WallTrack } from "./wall";
 
@@ -151,7 +151,7 @@ export function filmScene(reel: HTMLElement) {
   ramp("sand", 0, 1, L.CHARACTER_SAND - 0.25, L.CHARACTER_SAND + hold("CHARACTER_SAND"), "none");
 
   // the wall: one crack, another, a third … then its middle bursts open and hangs in the air
-  const burst = L.WALL_BREAK + 3.05;
+  const burst = L.WALL_BREAK + BURST;
   const hang = L.WALL_BREAK + hold("WALL_BREAK");
   ramp("wall", 0, 0.5, L.WALL_BREAK - 0.35, burst, "none");
   ramp("wall", 0.5, 1, burst, hang, "none");
