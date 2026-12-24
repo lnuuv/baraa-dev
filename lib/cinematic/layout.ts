@@ -6,7 +6,8 @@
  *        ┌─ window ─┐             window       window       window        ┌──────────┐
  *        │  studio  ├──────────────────── corridor ─────────────────── ☺ ┃   room   │
  *        └── door ──┘                                                     └── door ──┘
- *            +z        ◄───────────────── garden lane ────────────────────────┘
+ *            +z  ▲                                                              │
+ *                └───────────── one and the same doorway ───────────────────────┘
  */
 
 /** The studio the visitor discovers they are standing in. */
@@ -32,15 +33,16 @@ export const OPENING = { w: 6, y0: 0.35, h: 3.75 } as const;
 /**
  * The street outside each window. Streets are authored in local coordinates that face the
  * corridor (+z runs away from it) and turned half a circle around the window's centre:
- * world = (2·x − lx, ly, −lz).
+ * world = (2·x − lx, ly, −lz). `front` is where the featured building stands: across the road and the
+ * whole depth of a square, so it is first seen small and far away.
  */
-export const STREET = { z0: CORRIDOR.z1 + CORRIDOR.wall, z1: 48, half: 26 } as const;
+export const STREET = { z0: CORRIDOR.z1 + CORRIDOR.wall, z1: 82, half: 42, front: 44 } as const;
 
 /** The developer, standing at the far end, facing back down the corridor. */
 export const FIGURE = { x: 91.5, z: 0, height: 1.8 } as const;
 
-/** The glass wall that ends the corridor. */
-export const GLASS = { x: CORRIDOR.x1, t: 0.03, w: 6, h: CORRIDOR.y1 } as const;
+/** The wall that ends the corridor, with his name on it (scripts/film/wall.py cuts and drops it). */
+export const WALL = { x: CORRIDOR.x1 + 0.02, t: 0.24, w: 6, h: CORRIDOR.y1 } as const;
 
 /** The final room: one tall space. The writing travels up its far wall. */
 export const HALL = { x0: CORRIDOR.x1 + 0.4, x1: 118, z0: -8, z1: 8, y1: 9 } as const;
@@ -51,7 +53,19 @@ export const READING = { x: 103.4, y: 2.55, z: 0, fov: 46, drop: 0.16 } as const
 /** The exit: a door in the right-hand (+z) wall of the room. */
 export const EXIT_DOOR = { x0: 108.2, x1: 110.2, h: 3.1 } as const;
 
-/** The garden lane behind the corridor, from the exit door back to the studio. */
+/**
+ * What the exit door opens onto: the studio, entered through its back door. The two places are ninety
+ * metres apart, so this door is a cut nobody can see: `z` is the plane in the room's doorway that is
+ * the same place as the plane `studioZ` in the studio's back wall, turned half a circle.
+ * lib/cinematic/doorway.ts holds the arithmetic.
+ */
+export const DOORWAY = { x: (EXIT_DOOR.x0 + EXIT_DOOR.x1) / 2, z: HALL.z1 + 0.42, studioZ: ROOM.z1 - 0.03 } as const;
+
+/**
+ * The garden lane behind the corridor. The film no longer walks through it (the door leads straight
+ * into the studio); it is kept whole for projects to come. Set `LANE_OPEN` to build it again.
+ */
+export const LANE_OPEN = false as boolean;
 export const LANE = { z0: CORRIDOR.z1 + CORRIDOR.wall, z1: 13, x0: -7, x1: 114, wallH: 3.4 } as const;
 
 /** Light zones: a light only reaches surfaces whose material shares a bit with it, so nothing leaks through walls. */

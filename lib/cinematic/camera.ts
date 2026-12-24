@@ -2,6 +2,7 @@
  * Turns the keyframes in shots.ts into a continuous camera.
  *
  * - Position: centripetal Catmull-Rom through every keyframe (no loops, no overshoot through walls).
+ *   Between two keyframes in the same place the camera does not move at all, whatever the lens does.
  * - Yaw, pitch, lens and lens shift: monotone cubic curves (C1, never overshoot), so the camera never
  *   swings past a framing and never rolls (its up vector is always +Y).
  * - Time: holds keep the camera still; a run of `through` shots is one move with one ease, its
@@ -11,6 +12,7 @@
  */
 import gsap from "gsap";
 import * as THREE from "three";
+import { pastDoor } from "./doorway";
 import { SHOTS, type Shot } from "./shots";
 
 export interface CameraSample {
@@ -91,6 +93,9 @@ export function buildCameraTrack(shots: readonly Shot[] = SHOTS) {
     "centripetal"
   );
 
+  // a stop: consecutive keyframes in one place (the spline would drift between them)
+  const still = shots.map((s, j) => j < n - 1 && s.pos.every((v, a) => Math.abs(v - shots[j + 1].pos[a]) < 1e-6));
+
   // angles, unwrapped so yaw never jumps by a full turn
   const yaws: number[] = [];
   const pitches: number[] = [];
@@ -161,7 +166,9 @@ export function buildCameraTrack(shots: readonly Shot[] = SHOTS) {
   /** The camera at a timeline time. Reuses one object: read it, do not keep it. */
   const sample = (time: number): CameraSample => {
     const k = THREE.MathUtils.clamp(kAt(time), 0, n - 1);
-    curve.getPoint(k / (n - 1), out.pos);
+    const i = Math.min(n - 1, Math.floor(k));
+    if (k === i || still[i]) out.pos.set(...(shots[i].pos as [number, number, number]));
+    else curve.getPoint(k / (n - 1), out.pos);
     out.yaw = yawAt(k);
     out.pitch = pitchAt(k);
     out.fov = Math.exp(fovAt(k));
@@ -170,6 +177,18 @@ export function buildCameraTrack(shots: readonly Shot[] = SHOTS) {
     out.wide = wideAt(k);
     return out;
   };
+
+  // the moment the camera steps through the exit door into the studio
+  if ("DOOR_FACE" in labels) {
+    let lo = labels.DOOR_FACE;
+    let hi = duration;
+    for (let it = 0; it < 40; it++) {
+      const mid = (lo + hi) / 2;
+      if (pastDoor(sample(mid).pos.z)) hi = mid;
+      else lo = mid;
+    }
+    labels.DOORWAY = hi;
+  }
 
   return { duration, labels, sample, kAt, curve };
 }

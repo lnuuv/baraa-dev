@@ -75,6 +75,25 @@ export function revealBlock(el: HTMLElement) {
   gsap.from(el, { y: 40, autoAlpha: 0, duration: 1, scrollTrigger: { trigger: el, start: "top 90%", once: true } });
 }
 
+/** Pictures of the simple page: each opens like a shutter as it enters, and drifts a little inside its frame. */
+export function revealStill(el: HTMLElement) {
+  const img = q1(el, "[data-still-img]");
+  if (!img) return;
+  const top = el.getBoundingClientRect().top + window.scrollY < window.innerHeight * 0.5;
+  if (!top) {
+    gsap.fromTo(
+      el,
+      { clipPath: "inset(12% 5% 0% 5%)", autoAlpha: 0 },
+      { clipPath: "inset(0% 0% 0% 0%)", autoAlpha: 1, duration: 1.3, clearProps: "clipPath,opacity,visibility", scrollTrigger: { trigger: el, start: "top 86%", once: true } }
+    );
+  }
+  gsap.fromTo(
+    q(el, "[data-still-img]"),
+    { yPercent: top ? 0 : -4 },
+    { yPercent: top ? 9 : 4, ease: "none", scrollTrigger: { trigger: el, start: top ? "top top" : "top bottom", end: "bottom top", scrub: true } }
+  );
+}
+
 /* ------------------------------------------------------------------ 01 · the city */
 
 /**

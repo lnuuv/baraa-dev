@@ -1,6 +1,5 @@
 import Image from "next/image";
 import type { CSSProperties } from "react";
-import HillsideFlat from "@/components/ui/HillsideFlat";
 import ProjectViewer from "@/components/ui/ProjectViewer";
 import { site } from "@/config/site";
 import type { Copy, Lang } from "@/content/copy";
@@ -10,6 +9,14 @@ import CinematicStage from "./CinematicStage";
 import WallText from "./WallText";
 
 const pad = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * A frame of the film, for the simple page only (scripts/film/stills.mjs shoots them). They are cropped to
+ * taller frames than their own 16:9, so `sizes` speaks of the picture before the crop.
+ */
+const Still = ({ name, className = "", alt = "", sizes = "(max-aspect-ratio: 1/1) 180vh, 112vw" }: { name: string; className?: string; alt?: string; sizes?: string }) => (
+  <Image className={`still-img ${className}`} src={`/stills/${name}.webp`} alt={alt} width={1600} height={900} sizes={sizes} data-still-img />
+);
 
 const PINS = [
   { id: "marj-al-hamam", copy: "marj-al-hamam", letter: "A", tone: "warm" },
@@ -23,8 +30,9 @@ const PINS = [
  * the developer into the final room, and out through its door back to the first frame.
  *
  * All of its text is plain server-rendered HTML in reading order. With WebGL and motion it sits
- * over the 3D stage as timed overlays; without them (`html:not(.cine)`) the same markup becomes
- * an ordinary, designed page of stills — nothing is lost.
+ * over the 3D stage as timed overlays; for a visitor who prefers the simple page, and wherever the
+ * film cannot run (`html:not(.cine)`), the same markup is an ordinary page with pictures of the same
+ * places. `.beat-still` marks what only that page shows.
  */
 export default function CinematicFilm({ t, lang }: { t: Copy; lang: Lang }) {
   const ar = lang === "ar";
@@ -37,8 +45,8 @@ export default function CinematicFilm({ t, lang }: { t: Copy; lang: Lang }) {
 
         {/* 01 · the city */}
         <section className="beat beat-city" data-beat="city" aria-labelledby="hero-title">
-          <div className="beat-still beat-still-city" aria-hidden="true">
-            <HillsideFlat />
+          <div className="beat-still beat-still-city" aria-hidden="true" data-still>
+            <Still name="city" />
           </div>
           <div className="city-top">
             <p className="mono">
@@ -55,6 +63,7 @@ export default function CinematicFilm({ t, lang }: { t: Copy; lang: Lang }) {
           <h1 id="hero-title" className="city-name">
             <span>{t.hero.first}</span> <span className="city-name-lit">{t.hero.last}</span>
           </h1>
+          <p className="beat-still city-lead">{t.hero.lead}</p>
           <div className="city-bottom">
             <div className="actions">
               <a className="btn btn-primary" href="#work" data-magnetic>
@@ -88,6 +97,9 @@ export default function CinematicFilm({ t, lang }: { t: Copy; lang: Lang }) {
 
         {/* 02 · the studio */}
         <section className="beat beat-studio" data-beat="studio" aria-labelledby="manifesto-title">
+          <div className="beat-still still-arch" aria-hidden="true" data-still>
+            <Still name="studio" sizes="(min-width: 900px) 80vw, 200vw" />
+          </div>
           <p className="eyebrow">{t.manifesto.eyebrow}</p>
           <h2 id="manifesto-title" className="studio-text">
             {t.manifesto.before} <mark>{t.manifesto.highlight}</mark> {t.manifesto.after}
@@ -96,6 +108,17 @@ export default function CinematicFilm({ t, lang }: { t: Copy; lang: Lang }) {
 
         {/* 03–04 · the first two windows */}
         <div id="work" className="beat-group">
+          <header className="beat-still work-head">
+            <p className="eyebrow" data-eyebrow>
+              {t.work.eyebrow}
+            </p>
+            <h2 className="wall-title" data-lines>
+              {t.work.title}
+            </h2>
+            <p className="wall-lead" data-reveal>
+              {t.work.intro}
+            </p>
+          </header>
           {projects.map((p, i) => {
             const x = p.text[lang];
             const host = new URL(p.url).host;
@@ -108,7 +131,10 @@ export default function CinematicFilm({ t, lang }: { t: Copy; lang: Lang }) {
                 aria-labelledby={`${p.id}-title`}
               >
                 <figure className="beat-still beat-still-case">
-                  <Image src={p.image.src} alt={x.alt} width={p.image.width} height={p.image.height} sizes="(min-width: 900px) 40vw, 100vw" />
+                  <div className="still-shop" aria-hidden="true" data-still>
+                    <Still name={i === 0 ? "marj" : "agency"} sizes="(min-width: 900px) 78vw, 150vw" />
+                  </div>
+                  <Image className="still-art" src={p.image.src} alt={x.alt} width={p.image.width} height={p.image.height} sizes="(min-width: 900px) 14vw, 24vw" />
                 </figure>
                 <div className="case-panel">
                   <p className="eyebrow">
@@ -169,6 +195,9 @@ export default function CinematicFilm({ t, lang }: { t: Copy; lang: Lang }) {
 
           {/* 05 · the third window: the project that is not built yet */}
           <aside id="new-business" className="beat beat-build" data-beat="yours" aria-labelledby="build-title">
+            <div className="beat-still beat-still-build" aria-hidden="true" data-still>
+              <Still name={ar ? "yours-ar" : "yours"} />
+            </div>
             <p className="mono build-note">{f.build.note}</p>
             <h3 id="build-title" className="build-title">
               {f.build.title}
@@ -185,12 +214,10 @@ export default function CinematicFilm({ t, lang }: { t: Copy; lang: Lang }) {
 
         {/* 06 · the developer */}
         <section id="developer" className="beat beat-dev" data-beat="developer" aria-labelledby="dev-title">
-          <div className="beat-still beat-still-dev" aria-hidden="true">
-            <span className="still-name" dir="ltr">
-              <span>ALBARAA</span> <span>AMMAR</span>
-            </span>
-            {/* a frame of the film itself: the 3D figure in his light */}
-            <Image className="still-figure" src="/figure/albaraa.webp" alt="" width={828} height={1035} sizes="(min-width: 900px) 26rem, 70vw" />
+          {/* the 3D figure in his light: the whole frame on wide screens, the portrait on narrow ones */}
+          <div className="beat-still beat-still-dev" aria-hidden="true" data-still>
+            <Still name={ar ? "developer-ar" : "developer"} className="still-wide" />
+            <Image className="still-img still-figure" src="/stills/portrait.webp" alt="" width={828} height={1035} sizes="110vw" data-still-img />
           </div>
           <h2 id="dev-title" className="sr-only">
             {t.footer.name}

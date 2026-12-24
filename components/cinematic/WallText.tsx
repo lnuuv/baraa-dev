@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { ReactNode } from "react";
 import AmmanTime from "@/components/ui/AmmanTime";
 import ContactForm from "@/components/ui/ContactForm";
@@ -74,6 +75,9 @@ export default function WallText({ t }: { t: Copy }) {
             <p className="wall-text">
               {t.design.text} <span className="film-only">{t.design.live}</span>
             </p>
+            <div className="beat-still still-hall" aria-hidden="true" data-still>
+              <Image className="still-img" src="/stills/corridor.webp" alt="" width={1600} height={900} sizes="(min-width: 900px) 62vw, 112vw" data-still-img />
+            </div>
           </Item>
         </section>
 
@@ -161,11 +165,18 @@ export default function WallText({ t }: { t: Copy }) {
               <span className="wall-ask">{t.contact.ask}</span> <span>{t.contact.title}</span>
             </h2>
             <p className="wall-text">{t.contact.intro}</p>
+            <div className="beat-still still-door" aria-hidden="true" data-still>
+              <Image className="still-img" src="/stills/door.webp" alt="" width={1600} height={900} sizes="50vw" data-still-img />
+            </div>
             <ContactForm t={t.contact.form} send={t.cursor.send} />
           </Item>
         </section>
 
         <footer>
+          {/* the simple page ends where it began, over the city */}
+          <div className="beat-still still-hill" aria-hidden="true" data-still>
+            <Image className="still-img" src="/stills/city.webp" alt="" width={1600} height={900} sizes="(max-aspect-ratio: 1/1) 120vw, 100vw" data-still-img />
+          </div>
           <Item id="direct" className="wall-foot">
             <h2 className="wall-statement">{t.footer.title}</h2>
             <SocialLinks t={t.social} detailed />

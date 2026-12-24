@@ -7,10 +7,11 @@ import { CORRIDOR, HALL, OPENING, OPENINGS, ZONE } from "@/lib/cinematic/layout"
 import { world } from "@/lib/world";
 import { cylinderAt, tubeBetween, merge, type Box } from "../geometry";
 import { Kit } from "../kit";
-import { CORRIDOR_LIGHT_X, CUE, LEVELS, pulse, SLOT } from "../lights";
+import { CUE, flash } from "../lights";
 import { glassMaterial, glowMaterial, setGlow, type Library } from "../materials/library";
 import { FONT, signTexture } from "../materials/signs";
 import { TILE } from "../materials/textures";
+import { addTorches } from "../torches";
 
 const C = ZONE.corridor | ZONE.figure;
 
@@ -22,9 +23,9 @@ const PLAQUES = {
 
 /**
  * The corridor: ninety metres of board-formed concrete over a polished screed floor. On the city side
- * three tall windows, each with a line of light in its own colour around the reveal, a numbered plaque
- * and a concrete bench facing it; on the other side a plain wall that catches whatever light the
- * windows throw in. A row of ceiling washers switches on as the camera turns in.
+ * three tall windows, each with a numbered plaque, a concrete bench facing it, and a warning light
+ * around the reveal that flashes in the window's own colour while the camera walks up, and at no other
+ * time. Torches on both walls light one after another as the camera turns in.
  */
 function buildCorridor(lib: Library, arabic: boolean) {
   const kit = new Kit("corridor");
@@ -80,10 +81,10 @@ function buildCorridor(lib: Library, arabic: boolean) {
   kit.mesh(merge(rail), bronze);
   kit.boxes(frames, bronze);
 
-  /* ------------------------------------------------ each window's line of light and its plaque */
+  /* ------------------------------------------------ each window's warning light and its plaque */
   const names = arabic ? PLAQUES.ar : PLAQUES.en;
   const cues = OPENINGS.map((o, i) => {
-    const line = kit.own(glowMaterial(new THREE.Color(...CUE[i]), 1.9));
+    const line = kit.own(glowMaterial(new THREE.Color(...CUE[i]), 5));
     const w = 0.025;
     const a = o.x - half - 0.07;
     const b = o.x + half + 0.07;
@@ -99,6 +100,10 @@ function buildCorridor(lib: Library, arabic: boolean) {
       ],
       line
     );
+    // two beacons on the lintel, one at each side of the window: a dark lens until they flash
+    const lens = [a + 0.2, b - 0.2].map((x) => cylinderAt(x, top + 0.13, z0 + 0.075, 0.052, 0.045, 0.12, 18));
+    kit.mesh(merge(lens), line);
+    kit.mesh(merge([a + 0.2, b - 0.2].map((x) => cylinderAt(x, top + 0.095, z0 + 0.075, 0.062, 0.062, 0.035, 18))), bronze);
     const isArabic = arabic && i !== 1;
     const plaque = kit.own(
       signTexture(
@@ -109,49 +114,22 @@ function buildCorridor(lib: Library, arabic: boolean) {
         { w: 1024, h: 512, color: "#ffffff" }
       )
     );
-    const text = kit.own(glowMaterial(new THREE.Color(...CUE[i]).lerp(new THREE.Color(1, 0.95, 0.88), 0.55), 1.3, plaque, true));
+    const text = kit.own(glowMaterial(new THREE.Color(1, 0.9, 0.76), 1.1, plaque, true));
     kit.plane([o.x - half - 1.75, 1.75, z0 + 0.012], [2.4, 1.2], "+z", text);
     return { line, text };
   });
 
-  /* ------------------------------------------------ ceiling washers: visible fixtures */
-  const fixtureGeo = kit.own(new THREE.PlaneGeometry(0.9, 0.16));
-  fixtureGeo.rotateX(Math.PI / 2);
-  const fixtureMat = kit.own(new THREE.MeshBasicMaterial({ color: "#ffffff" }));
-  const fixtures = new THREE.InstancedMesh(fixtureGeo, fixtureMat, CORRIDOR_LIGHT_X.length);
-  CORRIDOR_LIGHT_X.forEach((x, i) => {
-    fixtures.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, y1 - 0.004, z1 - 1.1));
-    fixtures.setColorAt(i, new THREE.Color(0, 0, 0));
-  });
-  fixtures.computeBoundingSphere();
-  kit.add(fixtures);
-  // a recessed slot runs along the ceiling above the washers
-  kit.boxes([{ min: [start, y1 - 0.002, z1 - 1.22], max: [end, y1, z1 - 0.98] }], lib.plain(C, { color: "#141210", roughness: 0.7, metalness: 0 }));
+  const burn = addTorches(kit, lib);
 
-  // steel frame around the glass wall that ends the corridor
-  kit.boxes(
-    [
-      { min: [x1 - 0.05, 0, z0], max: [x1 + 0.08, y1, z0 + 0.06] },
-      { min: [x1 - 0.05, 0, z1 - 0.06], max: [x1 + 0.08, y1, z1] },
-      { min: [x1 - 0.05, y1 - 0.06, z0], max: [x1 + 0.08, y1, z1] },
-      { min: [x1 - 0.05, -0.002, z0], max: [x1 + 0.08, 0.005, z1] },
-    ],
-    bronze
-  );
   // two low floor lamps by the far end, so the place where he stands is somewhere, not nowhere
   kit.mesh(merge([cylinderAt(x1 - 0.5, 0, z0 + 0.35, 0.05, 0.05, 0.5, 14), cylinderAt(x1 - 0.5, 0, z1 - 0.35, 0.05, 0.05, 0.5, 14)]), bronze);
 
-  const color = new THREE.Color();
   const update = () => {
-    CORRIDOR_LIGHT_X.forEach((_, i) => {
-      fixtures.setColorAt(i, color.setRGB(1, 0.8, 0.6).multiplyScalar(0.04 + LEVELS[SLOT.corridor + i] * 7));
-    });
-    if (fixtures.instanceColor) fixtures.instanceColor.needsUpdate = true;
+    burn();
+    const on = flash();
     cues.forEach((c, i) => {
-      const cue = [world.cue1, world.cue2, world.cue3][i];
-      const p = [world.p1, world.p2, world.p3][i];
-      setGlow(c.line, world.lights * (0.07 + 0.1 * p + cue * (0.3 + 0.5 * pulse(i * 0.2))));
-      setGlow(c.text, world.lights * (0.3 + 0.5 * cue));
+      setGlow(c.line, [world.cue1, world.cue2, world.cue3][i] * on);
+      setGlow(c.text, world.lights * 0.55);
     });
   };
 

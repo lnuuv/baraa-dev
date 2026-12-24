@@ -1,8 +1,9 @@
 # The cinematic journey: how it is built
 
-One scroll-driven walk that ends where it began: Amman at night → the studio → a long corridor with
-three project windows → the developer, who turns to glass → one last room where everything else is
-written on the wall → a door, a garden lane, and the first frame again.
+One scroll-driven walk that ends where it began: Amman at night → the studio → a long corridor lit by
+torches, with three project windows → the developer, who runs away like sand → the wall with his name,
+which cracks and falls → one last room where everything else is written on the wall → a door that opens
+straight into the studio → the same window and the first frame again.
 
 The night view of Amman that opens the site is the fixed point of the design. Leave it as it is.
 
@@ -16,9 +17,12 @@ The night view of Amman that opens the site is the fixed point of the design. Le
 - **All text is HTML**, rendered on the server and typed in both languages. In the last room it is
   projected onto the 3D wall with a CSS matrix; while the camera rests, that matrix is the identity
   and the text is as sharp as on any page.
-- **Two versions from one markup.** `cine` on `<html>` is the film. Without it (reduced motion, no
-  WebGL 2, a lost graphics context, the "simple view" button, no JavaScript) the same markup is an
-  ordinary page of stills. Nothing is only available in 3D.
+- **During a zoom the camera stands still.** It walks, stops, turns on the spot, and then only the lens
+  moves in and out. Shots that share a position are such a stop, and `lib/cinematic/camera.ts` keeps the
+  position constant between them.
+- **Two versions from one markup.** `cine` on `<html>` is the film. Without it (the visitor chose 2D,
+  reduced motion, no WebGL 2, a lost graphics context, no JavaScript) the same markup is an ordinary
+  page with pictures of the same places. Nothing is only available in 3D.
 
 ## 2. The world, in metres
 
@@ -27,13 +31,14 @@ Y is up, the studio floor is y = 0, the city lies toward −z. Numbers live in `
 | Place | Extent |
 | --- | --- |
 | Studio | x −4.5…4.5, z −4…3.5, window onto the city in the −z wall, back door in the +z wall |
-| Corridor | x 4.5…96, 6 m wide, 4.5 m high |
+| Corridor | x 4.5…96, 6 m wide, 4.5 m high, torches on both walls |
 | Project windows | in the left wall at x = 26, 50 and 74, 6 m wide |
-| Streets | one outside each window, 26 m to each side; only the one in view is drawn |
+| Streets | one outside each window, 42 m to each side; the building stands 44 m away. Only the street in view is drawn |
 | Developer | x = 91.5, 1.8 m tall, facing the visitor |
-| Glass wall | x = 96, the end of the corridor |
+| Name wall | x = 96, the end of the corridor, 24 cm thick |
 | Last room | x 96.4…118, z −8…8, 9 m high; the text is on its far wall, the exit in its right wall |
-| Garden lane | behind the corridor, from the exit back to the studio door |
+| Exit door | leads into the studio. The two rooms are 90 m apart; `lib/cinematic/doorway.ts` makes the doorway one place |
+| Garden lane | behind the corridor. Kept, but not built: set `LANE_OPEN` in `layout.ts` to bring it back |
 
 ## 3. The camera
 
@@ -44,14 +49,18 @@ camera away.
 | Labels | What happens |
 | --- | --- |
 | `CITY` `WINDOW_REVEAL` `ROOM_REVEAL` | Amman, then the studio around the visitor |
-| `CORRIDOR_TURN` `CORRIDOR_ENTER` | the corridor, its lamps coming on one after the other |
-| `CHARACTER_GLIMPSE` | a long lens finds a figure at the far end; only a shadow |
-| `MARJ_*` `AGENCY_*` `YOURS_*` | five shots per window: turn, focus, detail, return, resume |
-| `CHARACTER_REVEAL` `_PORTRAIT` `_SHATTER` | the light reaches him; he turns to glass and drifts apart |
-| `GLASS_BREAK` `ROOM_ENTER` | the glass wall fractures and opens |
+| `CORRIDOR_TURN` `CORRIDOR_ENTER` | the corridor, its torches lighting one after the other |
+| `CHARACTER_GLIMPSE` | from where the camera stands, a long lens finds a figure at the far end |
+| `MARJ_*` `AGENCY_*` `YOURS_*` | six shots per window from one position: arrive, turn, focus, detail, return, resume |
+| `CHARACTER_REVEAL` `_PORTRAIT` | the light reaches him; the lens goes in on his face and out again |
+| `CHARACTER_SAND` | he runs away like sand, from the feet up |
+| `WALL_BREAK` `ROOM_ENTER` | the wall cracks, step by step, and falls into the room |
 | `ROOM_READ` | the camera rests while the wall text travels up |
-| `DOOR_TURN` `DOOR_PASS` | the door on the right |
-| `LANE_*` `STUDIO_*` `HOME` | the walk back; `HOME` is the same frame as `CITY` |
+| `DOOR_TURN` `DOOR_FACE` | the door on the right opens |
+| `STUDIO_CROSS` `STUDIO_WINDOW` `HOME` | through the studio to the window; `HOME` is the same frame as `CITY` |
+
+A signal light flashes inside the corridor shortly before each window: green, violet, red. It is off by the
+time the camera zooms in, stays under three flashes a second, and follows the scroll instead of the clock when motion is paused.
 
 The length of `ROOM_READ` is not a number in that file. It follows the measured height of the wall text
 (`lib/cinematic/wall.ts`), so longer copy or a narrower screen makes the hold longer, never faster.
@@ -62,57 +71,76 @@ The length of `ROOM_READ` is not a number in that file. It follows the measured 
 | --- | --- |
 | `lib/cinematic/film.ts` | the master timeline, and where every `#link` lands |
 | `lib/cinematic/quality.ts` | the three device tiers |
-| `lib/cinematic/fail.ts` | the way out to the still version |
+| `lib/view.ts`, `components/experience/EntryChoice.tsx` | the first screen, which asks 3D or 2D, and the memory of the answer |
+| `lib/cinematic/fail.ts` | the way out to the simple page |
 | `components/cinematic/CinematicFilm.tsx`, `WallText.tsx` | the HTML of the journey and of the last room |
 | `components/cinematic/canvas/World.tsx` | builds the world in four stages |
 | `components/cinematic/canvas/warm.ts` | draws every new mesh once, unseen, before it is needed |
 | `components/cinematic/canvas/lights.ts`, `materials/arch.ts` | the lights and the shading |
-| `components/cinematic/canvas/scenes/` | studio, corridor, developer, glass wall, room, lane, and the three streets |
+| `components/cinematic/canvas/scenes/` | studio, corridor, developer (`SandFall.ts`: his sand), name wall, room, lane, and the three streets |
 | `components/experience/SceneManager.tsx` | scrolling, links, keyboard focus, closing the loop |
 | `components/experience/ViewControls.tsx` | pause motion, simple view |
 
-**Lighting.** Interiors use three's standard materials with an extra light list (40 slots, each tied to a
-zone so light cannot leak through walls) and analytic corner shading. Do not branch on the loop index
-inside that light loop: Direct3D unrolls it and compile time explodes.
+**Lighting.** Interiors use three's standard materials with an extra light list and analytic corner shading.
+Each surface belongs to a zone and `packLights()` gives it only the lights of that zone, eight at most, so
+light cannot leak through walls. The 22 torches are separate: a point is lit by the three pairs next to it. Do not branch on the loop index
+inside that light loop: Direct3D unrolls it and compile time explodes. On his skin the torches count for 0.4
+only, because in bare firelight it turns red; the lamp in `FigureLight.tsx` does the rest.
+
+**Cost.** Two things keep weak graphics chips going: surface noise is read from one small 3D texture instead
+of being computed per pixel, and the sky is drawn after the solid things, so only where it can be seen.
 
 **Loading.** Each stage is built hidden, compiled in the background, drawn once into a hidden pixel, then
 shown. Without that last step the first look down the corridor and at the first street each froze the
 picture for about 0.6 s on an Intel HD 620.
 
+**The wall.** `scripts/film/wall.py` cuts it into 117 stones and lets Blender's rigid-body solver drop them.
+The site plays the result forwards and backwards with the scroll (`public/models/wall.bin`, 176 KB). A few
+bricks and stones stay on the floor.
+
+**The simple page.** Its pictures are frames of the film, so both versions show the same places. After
+changing a scene, take them again with the site running: `npm run stills`. The script can also take single
+pictures, and has separate Arabic ones where the words stand beside the subject.
+
 ## 5. The figure
 
-Albaraa is an original model, sculpted in code from a reference photo: `scripts/figure/head.mjs` and
-`body.mjs` describe the shapes as distance fields, `sdf.mjs` turns them into a mesh, `fracture.mjs` cuts
-that mesh into pieces of glass, and `scripts/bake-figure.mjs` writes the result with a five-bone skeleton
-and an eight-second idle clip.
+Albaraa was made with Blender, by script, from his own photos. The starting point is the realistic male
+body from Blender Studio's human base meshes; everything that makes it him is measured on or painted from
+the photos.
 
-```bash
-npm run bake:figure   # about half a minute; writes both files
-```
+| Step (`scripts/figure/`) | What it does |
+| --- | --- |
+| `base.py` | reads the base body and the eyeballs |
+| `fit.py`, `marks.py` | finds the camera of each photo from landmarks on the face |
+| `warp.py` | moves the base face until it lies on the photos |
+| `rig.py`, `slim.py`, `pose.py` | skeleton, his build, hands to the pockets |
+| `tex.py` | takes the skin colour from the portrait, evens out its light, paints the rest |
+| `cloth.py`, `cloth_tex.py` | sews the polo and the jeans and simulates them on the body |
+| `hair.py`, `build.py` | grows the hair, puts everything together, bakes the corner shading |
+| `pack.mjs` | writes the GLB with an idle clip and meshopt compression |
 
-| File | Triangles | Pieces | Size |
+| File | Vertices | Triangles | Size |
 | --- | --- | --- | --- |
-| `public/models/albaraa.glb` | 143,721 | 171 | 893 KB |
-| `public/models/albaraa-lite.glb` (low tier) | 54,933 | 92 | 373 KB |
+| `public/models/albaraa.glb` | 185,709 | 244,988 | 2,072 KB |
+| `public/models/albaraa-lite.glb` (low tier) | 63,158 | 93,084 | 836 KB |
 
-**It was not made in Blender.** Blender was not available when this was built. It is a stylised likeness
-and not a scan, and a sculpt by a character artist would capture more of the face. The site is ready for one.
+`npm run bake:figure` runs all steps; the top of `scripts/bake-figure.mjs` says what it needs. **The photos
+are private and are not in the repository.** No photo shows his shoes, so the ones he wears are a guess.
 
-To replace it, export a GLB under the same two names:
+To use a different model, export a GLB under the same two names:
 
 - one skinned mesh, in metres, feet on the floor, facing +z, about 1.8 m tall;
 - a bone called `head` (it turns toward the visitor);
 - one looping animation clip;
 - meshopt compression is supported, Draco is not.
 
-Textures from the file are used as they are. A model without pre-cut pieces is split when it loads, so the
-glass effect still works. `public/figure/albaraa.webp`, the portrait in the still version, is a frame of
-the film: take a new one after changing the model.
+The sand works with any model. Take new stills after changing it.
 
 ## 6. What is procedural
 
 The city, buildings, streets, furniture and materials are all generated in code or on the graphics card.
-There are no downloaded models. The project artwork on the shop poster and the agency screens is the real
+The only model that did not start in this repository is the base body of the figure (section 5). The
+project artwork on the shop poster and the agency screens is the real
 artwork in `public/projects`. Each scene is one module and can be exchanged for a GLB on its own.
 
 ## 7. Checking changes
@@ -120,17 +148,21 @@ artwork in `public/projects`. Each scene is one module and can be exchanged for 
 `?debug` exposes `window.__film` (`labels`, `go(label, offset)`, `read(…)`, `world`), and
 `?quality=high|balanced|low` pins a tier.
 
-Last full pass, on the production build in Microsoft Edge, headless, on a laptop with Intel HD 620 graphics:
+Last full pass, 24 December 2026, on the production build in Microsoft Edge, headless, on a laptop with
+Intel HD 620 graphics and 4 GB of memory:
 
 - type check, ESLint and `next build` pass;
 - forward, backward and fast scrolling, every menu link, the exit door and the return to the first frame,
   in English and Arabic: no stalls, no wrong positions, no console errors;
-- 1440×900, 1366×768, 1280×720, 820×1180, 390×844 and 375×812;
+- low tier at 1440×900, 1366×768, 1280×720, 820×1180, 390×844 and 375×812;
+- the first screen: both choices, and switching to the simple page later;
 - keyboard: everything that takes focus is brought on screen;
-- reduced motion, simple view, and WebGL switched off;
+- reduced motion and WebGL switched off: straight to the simple page, without the question;
 - the contact form refuses an empty message; no real message was sent;
-- frame rate on the low tier: about 40 fps at 1366×768 and 60 fps at 390×844.
+- frame rate on the low tier while scrolling through the whole film: 53 fps on average at 1366×768 (the
+  slowest scene 41) and 56 fps at 390×844 in the same browser. The first time through there are a few
+  single frames of 0.1 to 0.35 s.
 
 Not checked: a real phone, Safari, Firefox, a screen reader, and the high tier's speed on a strong
-graphics card (here it was only checked for how it looks). On the test laptop with an empty shader cache
-the opening title stays up for 9 to 16 seconds before the city appears.
+graphics card (here only some of its scenes were looked at, for the stills). On the test laptop the opening
+title stays up for 7 to 13 seconds before the city appears, and the whole world is there after 20 to 27.

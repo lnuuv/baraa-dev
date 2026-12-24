@@ -12,11 +12,16 @@
  *             0 = keep the lens as it is).
  * Positions are in metres (docs/CINEMATIC.md §3). `look` is the point the camera aims at.
  *
- * The path is one clockwise loop: the studio window → the corridor and its three windows → the
- * developer → the room → the door on its right → the garden lane → the studio's back door → the
+ * One rule for every zoom: the camera stands still. It walks, stops, turns on the spot, and only the
+ * lens moves in and out again; then it turns back and walks on. Shots that share a position are such a
+ * stop (lib/cinematic/camera.ts keeps the position perfectly constant between them).
+ *
+ * The path is one loop: the studio window → the corridor and its three windows → the developer → the
+ * wall behind him comes down → the room → the door on its right, which opens into the studio → the
  * same window. The last frame is the first frame.
  */
-import { FIGURE, HALL, OPENINGS, READING } from "./layout";
+import { viaDoor } from "./doorway";
+import { FIGURE, HALL, OPENINGS, READING, STREET } from "./layout";
 
 export type V3 = readonly [number, number, number];
 
@@ -33,20 +38,34 @@ export interface Shot {
   wide?: number;
 }
 
-/** Distance from the corridor to the featured facades (world z of the shopfronts). */
-const FACADE_Z = -18.5;
+/** World z of the featured facades, and the height they are looked at from afar. */
+const FACADE_Z = -STREET.front;
+
+/** Where the camera stands at each window, seen from the window's middle. */
+const STAND = { y: 1.68, z: 0.9 } as const;
+const AHEAD: V3 = [FIGURE.x, 1.45, 0];
+
+interface Zoom {
+  y: number;
+  fov: number;
+  /** Lens shift that makes room for the words. */
+  aside: number;
+}
 
 /**
- * The same move at every window: arrive at the turning point, turn to the glass, zoom in on the
- * building across the street, drift along it, zoom out, turn back to the corridor.
+ * The same visit at every window: walk up and stop, turn to the glass, zoom in on the building across
+ * the square, look closer, zoom all the way out, turn back to the corridor. One position throughout.
  */
-function windowShots(id: string, cx: number, side: 1 | -1, focusY: number, detail: V3, aside = 0.15, detailFov = 24): Shot[] {
+function windowShots(id: string, cx: number, side: 1 | -1, walk: number, near: Zoom, detail: Zoom): Shot[] {
+  const pos: V3 = [cx, STAND.y, STAND.z];
+  const wide: V3 = [cx, 3.2, FACADE_Z];
   return [
-    { label: `${id}_TURN`, pos: [cx - 1.9, 1.62, 0.7], look: [cx + 0.1, 1.95, FACADE_Z], fov: 50, travel: 1.7, hold: 0.25, shift: [0, 0.05] },
-    { label: `${id}_FOCUS`, pos: [cx - 0.9, 1.72, -1.7], look: [cx - 0.2, focusY, FACADE_Z], fov: 33, travel: 1.5, hold: 1.5, shift: [0.17 * side, 0.2] },
-    { label: `${id}_DETAIL`, pos: [cx + 0.9, 1.74, -1.9], look: detail, fov: detailFov, travel: 1.3, hold: 0.35, shift: [aside * side, 0.2] },
-    { label: `${id}_RETURN`, pos: [cx + 1.5, 1.64, 0.2], look: [cx + 1.6, 1.9, FACADE_Z], fov: 47, travel: 1.2, hold: 0, through: true, shift: [0.03 * side, 0.06] },
-    { label: `${id}_RESUME`, pos: [cx + 6.2, 1.62, 0.1], look: [FIGURE.x, 1.45, 0], fov: 40, travel: 1.3, hold: 0, through: true },
+    { label: `${id}_ARRIVE`, pos, look: AHEAD, fov: 42, travel: walk, hold: 0.3 },
+    { label: `${id}_TURN`, pos, look: wide, fov: 50, travel: 2, hold: 0.35, shift: [0, 0.03] },
+    { label: `${id}_FOCUS`, pos, look: [cx, near.y, FACADE_Z], fov: near.fov, travel: 2.3, hold: 1.8, shift: [near.aside * side, 0.2] },
+    { label: `${id}_DETAIL`, pos, look: [cx, detail.y, FACADE_Z], fov: detail.fov, travel: 1.5, hold: 0.5, shift: [detail.aside * side, 0.2] },
+    { label: `${id}_RETURN`, pos, look: wide, fov: 50, travel: 2, hold: 0.25, shift: [0, 0.03] },
+    { label: `${id}_RESUME`, pos, look: AHEAD, fov: 42, travel: 1.9, hold: 0.15 },
   ];
 }
 
@@ -55,44 +74,46 @@ const [marj, agency, yours] = OPENINGS;
 /** Nominal length of the reading hold. On screen its length follows the height of the text (film.ts). */
 export const READ_UNITS = 6;
 
+/** Where the camera first stops in the corridor, and where it stops in front of him. */
+const FIRST: V3 = [8.6, 1.62, 0];
+const MEET: V3 = [86.4, 1.56, 0.3];
+/** The first and last frame of the film. */
+const CITY = { pos: [0, 1.62, -3.9] as V3, look: [8, -16, -300] as V3, fov: 36, shift: [0, 0.06] as const };
+
 export const SHOTS: readonly Shot[] = [
   // 01 · the city: at the glass, nothing but Amman at night
-  { label: "CITY", pos: [0, 1.62, -3.9], look: [8, -16, -300], fov: 36, travel: 0, hold: 1.0, shift: [0, 0.06] },
+  { label: "CITY", ...CITY, travel: 0, hold: 1.0 },
   // 02 · moving back reveals the frame, the mullions and the glass
-  { label: "WINDOW_REVEAL", pos: [0.05, 1.6, -1.7], look: [6, -9, -300], fov: 40, travel: 1.6, hold: 0.2, shift: [0, 0.05] },
+  { label: "WINDOW_REVEAL", pos: [0.05, 1.6, -1.7], look: [6, -9, -300], fov: 40, travel: 1.9, hold: 0.2, shift: [0, 0.05] },
   // 03 · the room around the visitor
-  { label: "ROOM_REVEAL", pos: [-0.35, 1.64, 2.3], look: [0.6, 0.9, -30], fov: 46, travel: 1.5, hold: 0.9, shift: [0, 0.05] },
-  // 04 · the camera turns toward the corridor; its lights come on one by one
-  { label: "CORRIDOR_TURN", pos: [2.4, 1.63, 0.6], look: [60, 1.5, 0], fov: 42, travel: 1.4, hold: 0, through: true },
-  { label: "CORRIDOR_ENTER", pos: [7.5, 1.62, 0.05], look: [FIGURE.x, 1.45, 0], fov: 38, travel: 1.4, hold: 0.25 },
-  // 05 · a long lens finds somebody standing at the far end: a silhouette, nothing more yet
-  { label: "CHARACTER_GLIMPSE", pos: [12.5, 1.62, 0], look: [FIGURE.x, 1.5, 0], fov: 4.6, travel: 1.7, hold: 0.45, shift: [0, 0.04], wide: 0.55 },
-  { label: "CORRIDOR_WALK", pos: [17.5, 1.62, 0.05], look: [FIGURE.x, 1.45, 0], fov: 40, travel: 1.3, hold: 0, through: true },
+  { label: "ROOM_REVEAL", pos: [-0.35, 1.64, 2.3], look: [0.6, 0.9, -30], fov: 46, travel: 1.9, hold: 1.0, shift: [0, 0.05] },
+  // 04 · the camera turns toward the corridor; its torches light one after another
+  { label: "CORRIDOR_TURN", pos: [2.4, 1.63, 0.6], look: [60, 1.5, 0], fov: 42, travel: 2, hold: 0, through: true },
+  { label: "CORRIDOR_ENTER", pos: FIRST, look: AHEAD, fov: 40, travel: 2.2, hold: 0.4 },
+  // 05 · standing still, a long lens finds somebody at the far end: a silhouette, nothing more yet
+  { label: "CHARACTER_GLIMPSE", pos: FIRST, look: AHEAD, fov: 4.8, travel: 2.6, hold: 0.8, shift: [0, 0.04], wide: 0.55 },
+  { label: "CORRIDOR_WALK", pos: FIRST, look: AHEAD, fov: 40, travel: 2.3, hold: 0.25 },
   // 06–08 · the three windows
-  ...windowShots("MARJ", marj.x, 1, 2.35, [marj.x + 0.6, 2.0, FACADE_Z]),
-  ...windowShots("AGENCY", agency.x, -1, 3.0, [agency.x - 0.6, 3.1, FACADE_Z]),
+  ...windowShots("MARJ", marj.x, 1, 4.4, { y: 3.6, fov: 21, aside: 0.21 }, { y: 2.5, fov: 13.5, aside: 0.21 }),
+  ...windowShots("AGENCY", agency.x, -1, 5.6, { y: 4.9, fov: 23, aside: 0.19 }, { y: 3.3, fov: 14, aside: 0.19 }),
   // (the banner on the scaffolding has to fit beside the words, whole)
-  ...windowShots("YOURS", yours.x, 1, 3.0, [yours.x, 3.4, FACADE_Z], 0.23, 31),
-  // 09 · the light finally reaches him
-  { label: "CHARACTER_REVEAL", pos: [86.3, 1.5, 0.55], look: [FIGURE.x, 1.2, 0], fov: 34, travel: 1.5, hold: 0.4, shift: [0.11, 0.12], wide: 1 },
-  { label: "CHARACTER_PORTRAIT", pos: [88.7, 1.62, 0.4], look: [FIGURE.x, 1.52, 0], fov: 21, travel: 1.3, hold: 0.6, shift: [0.16, 0.14], wide: 0.35 },
-  // 10 · he turns to glass and drifts apart; behind him the glass wall opens
-  { label: "CHARACTER_SHATTER", pos: [87.7, 1.6, 0.15], look: [FIGURE.x + 1, 1.5, 0], fov: 36, travel: 1.7, hold: 0.1, wide: 1 },
-  { label: "GLASS_BREAK", pos: [89.6, 1.62, 0], look: [HALL.x1, 2.1, 0], fov: 42, travel: 1.5, hold: 0.25, wide: 0.7 },
-  { label: "ROOM_ENTER", pos: [97.6, 1.85, 0], look: [HALL.x1, 2.5, 0], fov: 46, travel: 1.6, hold: 0, through: true, shift: [0, -READING.drop / 2], wide: 0.3 },
-  // 11 · the room. The camera stands still and square to the wall; the writing moves
-  { label: "ROOM_READ", pos: [READING.x, READING.y, READING.z], look: [HALL.x1, READING.y, READING.z], fov: READING.fov, travel: 1.3, hold: READ_UNITS, shift: [0, -READING.drop], wide: 0 },
-  // 12 · on the right, a door
-  { label: "DOOR_TURN", pos: [104.6, 1.95, 0.9], look: [109.2, 1.75, 8], fov: 46, travel: 1.5, hold: 0.7, shift: [0.1, 0.12], wide: 0.6 },
-  { label: "DOOR_PASS", pos: [109.1, 1.66, 7.2], look: [109, 1.7, 20], fov: 52, travel: 1.3, hold: 0, through: true, wide: 0.6 },
-  // 13 · outside, back along the wall of the corridor just walked
-  { label: "LANE_ENTER", pos: [106.6, 1.66, 9.9], look: [60, 1.9, 8.4], fov: 52, travel: 1.1, hold: 0, through: true },
-  { label: "LANE_WALK", pos: [58, 1.7, 8.3], look: [-7, 1.9, 8.0], fov: 46, travel: 2.9, hold: 0, through: true },
-  { label: "LANE_END", pos: [9, 1.66, 8.1], look: [-7, 1.7, 7.6], fov: 48, travel: 2.8, hold: 0, through: true },
-  // 14 · in through the studio's back door, to the window, to the first frame
-  { label: "STUDIO_BACK", pos: [0.5, 1.64, 6.4], look: [0, 1.5, -10], fov: 50, travel: 1.0, hold: 0, through: true },
-  { label: "STUDIO_CROSS", pos: [0, 1.63, 1.2], look: [4, -3, -300], fov: 46, travel: 1.0, hold: 0, through: true },
-  { label: "HOME", pos: [0, 1.62, -3.9], look: [8, -16, -300], fov: 36, travel: 1.5, hold: 0.9, shift: [0, 0.06] },
+  ...windowShots("YOURS", yours.x, 1, 5.6, { y: 5.2, fov: 24, aside: 0.25 }, { y: 4.8, fov: 19, aside: 0.29 }),
+  // 09 · the light finally reaches him; the lens goes in on his face, and out again
+  { label: "CHARACTER_REVEAL", pos: MEET, look: [FIGURE.x, 1.1, 0], fov: 32, travel: 3.6, hold: 0.8, shift: [0.11, 0.12], wide: 1 },
+  { label: "CHARACTER_PORTRAIT", pos: MEET, look: [FIGURE.x, 1.6, 0], fov: 11, travel: 2.2, hold: 1.1, shift: [0.16, 0.14], wide: 0.35 },
+  // 10 · from his feet upwards he runs away like sand
+  { label: "CHARACTER_SAND", pos: MEET, look: [FIGURE.x, 1.0, 0], fov: 30, travel: 1.9, hold: 4.2, wide: 1 },
+  // 11 · the wall behind him cracks, once, and again, and comes down
+  { label: "WALL_BREAK", pos: [87.9, 1.62, 0], look: [HALL.x0, 2.05, 0], fov: 38, travel: 1.7, hold: 6.4, wide: 0.7 },
+  { label: "ROOM_ENTER", pos: [97.8, 1.85, 0], look: [HALL.x1, 2.5, 0], fov: 46, travel: 3.4, hold: 0, through: true, shift: [0, -READING.drop / 2], wide: 0.3 },
+  // 12 · the room. The camera stands still and square to the wall; the writing moves
+  { label: "ROOM_READ", pos: [READING.x, READING.y, READING.z], look: [HALL.x1, READING.y, READING.z], fov: READING.fov, travel: 1.7, hold: READ_UNITS, shift: [0, -READING.drop], wide: 0 },
+  // 13 · on the right, a door. It opens, and behind it is the room the film began in
+  { label: "DOOR_TURN", pos: [104.6, 1.95, 0.9], look: [109.2, 1.75, 8], fov: 46, travel: 1.9, hold: 0.8, shift: [0.1, 0.12], wide: 0.6 },
+  { label: "DOOR_FACE", pos: viaDoor([0, 1.64, 8.6]), look: viaDoor([0, 1.55, -4]), fov: 42, travel: 2.2, hold: 1.3, wide: 0.6 },
+  { label: "STUDIO_CROSS", pos: viaDoor([0, 1.63, 1.4]), look: viaDoor([1.2, 0.2, -60]), fov: 46, travel: 3, hold: 0, through: true, wide: 0.8 },
+  { label: "STUDIO_WINDOW", pos: viaDoor(CITY.pos), look: viaDoor(CITY.look), fov: 52, travel: 2.2, hold: 0.15, shift: [0, 0.05] },
+  { label: "HOME", pos: viaDoor(CITY.pos), look: viaDoor(CITY.look), fov: CITY.fov, travel: 1.7, hold: 0.9, shift: CITY.shift },
 ];
 
 /** Total length of the film in timeline units (drives the height of the scroll container). */
@@ -103,9 +124,9 @@ export const BEATS = [
   { id: "city", from: "CITY" },
   { id: "studio", from: "WINDOW_REVEAL" },
   { id: "corridor", from: "CORRIDOR_TURN" },
-  { id: "marj", from: "MARJ_TURN" },
-  { id: "agency", from: "AGENCY_TURN" },
-  { id: "yours", from: "YOURS_TURN" },
+  { id: "marj", from: "MARJ_ARRIVE" },
+  { id: "agency", from: "AGENCY_ARRIVE" },
+  { id: "yours", from: "YOURS_ARRIVE" },
   { id: "developer", from: "CHARACTER_REVEAL" },
   { id: "room", from: "ROOM_ENTER" },
   { id: "door", from: "DOOR_TURN" },
@@ -118,11 +139,11 @@ export const ANCHORS: Record<string, { label: string; offset: number }> = {
   top: { label: "CITY", offset: 0 },
   film: { label: "CITY", offset: 0 },
   studio: { label: "ROOM_REVEAL", offset: 0.45 },
-  work: { label: "MARJ_FOCUS", offset: 0.6 },
-  "marj-al-hamam": { label: "MARJ_FOCUS", offset: 0.6 },
-  "am-agency": { label: "AGENCY_FOCUS", offset: 0.6 },
+  work: { label: "MARJ_FOCUS", offset: 0.7 },
+  "marj-al-hamam": { label: "MARJ_FOCUS", offset: 0.7 },
+  "am-agency": { label: "AGENCY_FOCUS", offset: 0.7 },
   "new-business": { label: "YOURS_FOCUS", offset: 0.8 },
-  developer: { label: "CHARACTER_PORTRAIT", offset: 0.25 },
+  developer: { label: "CHARACTER_PORTRAIT", offset: 0.4 },
   door: { label: "DOOR_TURN", offset: 0.35 },
 };
 

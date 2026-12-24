@@ -1,27 +1,28 @@
 /* eslint-disable react-hooks/immutability -- the render loop writes three.js state on purpose */
 "use client";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { cameraTrack } from "@/lib/cinematic/camera";
-import { CORRIDOR, HALL, ROOM } from "@/lib/cinematic/layout";
+import { CORRIDOR, HALL, LANE_OPEN, ROOM } from "@/lib/cinematic/layout";
 import { TIERS, type Tier } from "@/lib/cinematic/quality";
 import { READY_EVENT, STAGE_EVENT, world } from "@/lib/world";
 import CameraRig from "./CameraRig";
 import AmmanCity from "./city/AmmanCity";
 import Landmarks from "./city/Landmarks";
 import Sky from "./city/Sky";
+import { door, sides } from "./draw";
 import { createEnvironment } from "./environment";
 import { initLights, updateLights } from "./lights";
 import { archUniforms, setOcclusionVolumes } from "./materials/arch";
 import { Library } from "./materials/library";
 import type { RecipeId } from "./materials/textures";
-import Post from "./Post";
+import Post, { Draw } from "./Post";
 import Corridor from "./scenes/Corridor";
 import Developer from "./scenes/Developer";
 import FigureLight from "./scenes/FigureLight";
-import GlassWall from "./scenes/GlassWall";
 import Lane from "./scenes/Lane";
+import NameWall from "./scenes/NameWall";
 import ProjectWorlds from "./scenes/ProjectWorlds";
 import Room from "./scenes/Room";
 import ViewingRoom from "./scenes/ViewingRoom";
@@ -45,34 +46,41 @@ const STAGES = 4;
 /** Textures each stage needs; their programs are compiled in the background before it is built. */
 const RECIPES: RecipeId[][] = [["limestone", "oak", "plaster"], ["concrete", "ceiling", "screed"], ["paving", "plywood"], []];
 
-/** The city is drawn only while a window looks onto it: the opening, and the return to it. */
-function CityGate({ children }: { children: ReactNode }) {
+/**
+ * The city and the studio are drawn only where they can be seen: at the opening, from the first steps
+ * of the corridor, and at the end through the exit door and beyond it.
+ */
+function StudioGate({ until, children }: { until: string; children: ReactNode }) {
   const group = useRef<THREE.Group>(null);
   const L = cameraTrack().labels;
   useFrame(() => {
-    const t = world.time;
-    if (group.current) group.current.visible = t < L.CORRIDOR_ENTER + 0.3 || t > L.LANE_END - 0.4;
+    if (group.current) group.current.visible = world.time < L[until] || world.exitDoor > 0.001;
   });
   return <group ref={group}>{children}</group>;
 }
 
-/** The studio likewise: seen from inside, from the first steps of the corridor, and from the lane. */
-function StudioGate({ children }: { children: ReactNode }) {
+/** A part of the world on one side of the exit door; the renderer has to know which (draw.ts). */
+function Side({ of, visible = true, children }: { of: keyof typeof sides; visible?: boolean; children: ReactNode }) {
   const group = useRef<THREE.Group>(null);
-  const L = cameraTrack().labels;
-  useFrame(() => {
-    const t = world.time;
-    if (group.current) group.current.visible = t < L.CORRIDOR_WALK || t > L.LANE_WALK;
-  });
-  return <group ref={group}>{children}</group>;
+  useLayoutEffect(() => {
+    const g = group.current;
+    if (!g) return;
+    sides[of].add(g);
+    return () => void sides[of].delete(g);
+  }, [of]);
+  return (
+    <group ref={group} visible={visible}>
+      {children}
+    </group>
+  );
 }
 
 /**
  * Everything inside the canvas. Built in stages so the first frame comes quickly:
  *   1 · the city, the sky and the studio (all the opening shots need)
- *   2 · the corridor, the developer and the glass wall
+ *   2 · the corridor, the developer and the wall behind him
  *   3 · the three streets with their buildings
- *   4 · the final room and the lane home
+ *   4 · the final room (and the garden lane, while it is open)
  */
 export default function World({ tier, arabic }: { tier: Tier; arabic: boolean }) {
   const { gl, scene, camera } = useThree();
@@ -81,7 +89,7 @@ export default function World({ tier, arabic }: { tier: Tier; arabic: boolean })
   const [shown, setShown] = useState(0); // how much of it is compiled and may be drawn
   const frames = useRef(0);
   const parts = useRef<(THREE.Group | null)[]>([]);
-
+  const L = cameraTrack().labels;
   // the material library and the reflected environment live as long as the canvas
   const lib = useMemo(() => new Library(gl, tier), [gl, tier]);
   useEffect(() => () => lib.dispose(), [lib]);
@@ -142,6 +150,7 @@ export default function World({ tier, arabic }: { tier: Tier; arabic: boolean })
     if (!world.paused) world.clock += Math.min(delta, 0.1);
     archUniforms.uTime.value = world.clock;
     updateLights();
+    door.open = world.exitDoor > 0.001 && world.time < L.DOORWAY;
     gl.toneMappingExposure = world.exposure;
     stepWarmUp(gl, scene, settings.bloom);
     if (shown >= 1 && !world.ready && ++frames.current > 2) {
@@ -154,39 +163,49 @@ export default function World({ tier, arabic }: { tier: Tier; arabic: boolean })
     <>
       <CameraRig arabic={arabic} />
       <hemisphereLight args={[new THREE.Color(0.42, 0.45, 0.6), new THREE.Color(0.22, 0.16, 0.11), 0.22]} />
-      <Sky />
+      <Side of="studio">
+        <Sky />
+      </Side>
       <FigureLight shadows={settings.shadows} />
       {stage >= 1 && (
-        <group ref={(g) => void (parts.current[1] = g)} visible={shown >= 1}>
-          <CityGate>
-            <AmmanCity tier={tier} />
-            <Landmarks arabic={arabic} />
-          </CityGate>
-          <StudioGate>
-            <ViewingRoom lib={lib} />
-          </StudioGate>
-        </group>
+        <Side of="studio" visible={shown >= 1}>
+          <group ref={(g) => void (parts.current[1] = g)}>
+            <StudioGate until="CORRIDOR_ENTER">
+              <AmmanCity tier={tier} />
+              <Landmarks arabic={arabic} />
+            </StudioGate>
+            <StudioGate until="CORRIDOR_WALK">
+              <ViewingRoom lib={lib} />
+            </StudioGate>
+          </group>
+        </Side>
       )}
       {stage >= 2 && (
-        <group ref={(g) => void (parts.current[2] = g)} visible={shown >= 2}>
-          <Corridor lib={lib} arabic={arabic} />
-          <Developer tier={tier} />
-          <GlassWall arabic={arabic} shards={tier === "low" ? 170 : 300} />
-        </group>
+        <Side of="room" visible={shown >= 2}>
+          <group ref={(g) => void (parts.current[2] = g)}>
+            <Corridor lib={lib} arabic={arabic} />
+            <Developer tier={tier} />
+            <NameWall lib={lib} arabic={arabic} tier={tier} />
+          </group>
+        </Side>
       )}
       {stage >= 3 && (
-        <group ref={(g) => void (parts.current[3] = g)} visible={shown >= 3}>
-          <ProjectWorlds lib={lib} tier={tier} arabic={arabic} />
-        </group>
+        <Side of="room" visible={shown >= 3}>
+          <group ref={(g) => void (parts.current[3] = g)}>
+            <ProjectWorlds lib={lib} tier={tier} arabic={arabic} />
+          </group>
+        </Side>
       )}
       {stage >= 4 && (
-        <group ref={(g) => void (parts.current[4] = g)} visible={shown >= 4}>
-          <Room lib={lib} arabic={arabic} />
-          <Lane lib={lib} tier={tier} />
-        </group>
+        <Side of="room" visible={shown >= 4}>
+          <group ref={(g) => void (parts.current[4] = g)}>
+            <Room lib={lib} arabic={arabic} />
+            {LANE_OPEN && <Lane lib={lib} tier={tier} />}
+          </group>
+        </Side>
       )}
       <WallLayer />
-      {settings.bloom && <Post />}
+      {settings.bloom ? <Post /> : <Draw />}
     </>
   );
 }

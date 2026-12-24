@@ -2,7 +2,8 @@
 import dynamic from "next/dynamic";
 import { Component, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { canDraw, failFilm } from "@/lib/cinematic/fail";
-import { FAIL_EVENT } from "@/lib/world";
+import { isCine } from "@/lib/view";
+import { FAIL_EVENT, VIEW_EVENT } from "@/lib/world";
 
 /** If the 3D stage throws (no context, a driver error), the page falls back to its stills. */
 class StageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -30,13 +31,16 @@ function NoStage() {
   return null;
 }
 
-// `cine` is set on <html> before first paint (components/RootDocument.tsx) when the browser has
-// WebGL 2 and motion is allowed; it is removed again if the GPU fails later.
+// `cine` is set on <html> before first paint (components/RootDocument.tsx) or when the visitor picks the
+// 3D version at the start (lib/view.ts); it is removed again if the GPU fails later.
 const subscribe = (cb: () => void) => {
   window.addEventListener(FAIL_EVENT, cb);
-  return () => window.removeEventListener(FAIL_EVENT, cb);
+  window.addEventListener(VIEW_EVENT, cb);
+  return () => {
+    window.removeEventListener(FAIL_EVENT, cb);
+    window.removeEventListener(VIEW_EVENT, cb);
+  };
 };
-const isCine = () => document.documentElement.classList.contains("cine");
 
 /** Mounts the WebGL stage of the film, and renders it only while the film is on screen. */
 export default function CinematicStage({ arabic }: { arabic: boolean }) {

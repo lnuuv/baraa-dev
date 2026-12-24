@@ -1,10 +1,12 @@
 # Albaraa Ammar — portfolio
 
-**A night walk through Amman.** The page is one continuous, scroll-driven 3D journey: the city at night →
-a long corridor with three windows, one per project → Albaraa himself, who turns to glass and opens the way →
-one room where the services, process, about, tools and contact details travel up the wall → a door that
-leads back to the city. All the text is plain server-rendered HTML, and there is a still version for
-reduced motion and browsers without WebGL 2. How it is built: `docs/CINEMATIC.md`.
+**A night walk through Amman.** The first screen asks how to see the site: in 3D or as a simple page.
+
+The 3D version is one continuous, scroll-driven journey: the city at night → a long corridor lit by torches,
+with three windows, one per project → Albaraa himself, who runs away like sand → the wall with his name, which
+falls → one room where the services, process, about, tools and contact details travel up the wall → a door
+that leads back to the first room and the city. The simple page has the same words with pictures from that
+walk. All the text is plain server-rendered HTML. How it is built: `docs/CINEMATIC.md`.
 
 Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · GSAP 3 (ScrollTrigger, SplitText, ScrambleText) ·
 Lenis · three.js with React Three Fiber and Drei.
@@ -14,7 +16,8 @@ npm install
 npm run dev      # http://localhost:3000
 npm run build && npm start
 npm run lint
-npm run bake:figure   # rebuilds public/models/albaraa*.glb after editing scripts/figure/
+npm run stills        # new pictures for the simple page, with the site running
+npm run bake:figure   # rebuilds the 3D figure; needs Blender and private photos, see the script
 ```
 
 ## Things to fill in
@@ -33,15 +36,17 @@ English is the primary site (`/`); Arabic lives at `/ar` (right-to-left) with a 
 - `components/cinematic/canvas/`: the 3D world. `World.tsx` (staged loading), `CameraRig.tsx`, `lights.ts`, `materials/`, `city/` (Amman), `scenes/` (everything else).
 - `lib/cinematic/`: `shots.ts` (camera), `film.ts` (scroll timeline and link targets), `layout.ts` (dimensions), `quality.ts` (device tiers).
 - `components/experience/SceneManager.tsx`: smooth scroll, links, keyboard focus, the loop back to the start.
-- `components/experience/Preloader.tsx`, `Hud.tsx`, `ViewControls.tsx`, `Cursor.tsx`: opening title, progress readout, pause and simple view, cursor.
+- `components/experience/EntryChoice.tsx`, `lib/view.ts`: the first screen (3D or 2D) and how the answer is remembered.
+- `components/experience/Preloader.tsx`, `Hud.tsx`, `ViewControls.tsx`, `Cursor.tsx`: opening title, progress readout, pause and switching versions, cursor.
 - `lib/world.ts`: the small shared state the timeline writes and the render loop reads.
 - `components/ui/`: header, mobile menu, contact form, project viewer, icons.
-- `scripts/figure/`, `scripts/bake-figure.mjs`: the 3D figure.
+- `scripts/figure/`, `scripts/bake-figure.mjs`: the 3D figure. `scripts/film/`: the falling wall and the pictures of the simple page.
 
 ## Motion, devices and fallbacks
-- The film runs when the browser has WebGL 2 and motion is allowed (the `cine` class on `<html>`, set before first paint).
+- The site asks 3D or 2D once per visit. Links to a part of the page skip the question, and `?view=film|simple` answers it.
+- The film needs WebGL 2 and motion allowed (the `cine` class on `<html>`).
 - Quality is picked per device (`lib/cinematic/quality.ts`) and the resolution steps down if frames drop. `?quality=high|balanced|low` pins a tier for testing.
 - Two buttons next to WhatsApp (in the menu on phones) pause ambient motion and switch to the simple view.
-- `prefers-reduced-motion: reduce`, no WebGL, a lost GPU context or no JavaScript: the same markup becomes a page of stills. Nothing is hidden.
+- `prefers-reduced-motion: reduce`, no WebGL, a lost GPU context or no JavaScript: the visitor gets the simple page without being asked. Nothing is hidden.
 - Scrolling stays native (Lenis only smooths it). "Skip the film" and the header links jump straight to any part.
 - `?debug` exposes `window.__film` (labels, `go(label, offset)`) for stepping the film in a browser.

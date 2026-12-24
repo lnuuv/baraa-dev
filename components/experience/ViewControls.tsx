@@ -1,9 +1,9 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import type { Copy } from "@/content/copy";
-import { FAIL_EVENT, MOTION_EVENT, world } from "@/lib/world";
+import { rememberView } from "@/lib/view";
+import { FAIL_EVENT, MOTION_EVENT, VIEW_EVENT, world } from "@/lib/world";
 
-const VIEW_KEY = "view";
 const MOTION_KEY = "motion";
 
 const store = (key: string, value: string | null) => {
@@ -23,20 +23,26 @@ function setPaused(paused: boolean) {
   window.dispatchEvent(new Event(MOTION_EVENT));
 }
 
-/** Switches between the 3D film and the plain page (components/RootDocument.tsx reads the choice). */
+/** Switches between the 3D film and the simple page (components/RootDocument.tsx reads the choice). */
 function setView(simple: boolean) {
-  store(VIEW_KEY, simple ? "simple" : null);
+  rememberView(simple ? "simple" : "film");
   if (simple) document.documentElement.classList.remove("cine");
-  window.location.reload();
+  // an address that asks for one version (?view=film) would win over the choice just made
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("view")) return window.location.reload();
+  url.searchParams.delete("view");
+  window.location.replace(url);
 }
 
 const subscribe = (cb: () => void) => {
   if (!world.paused && document.documentElement.classList.contains("motion-paused")) world.paused = true;
   window.addEventListener(MOTION_EVENT, cb);
   window.addEventListener(FAIL_EVENT, cb);
+  window.addEventListener(VIEW_EVENT, cb);
   return () => {
     window.removeEventListener(MOTION_EVENT, cb);
     window.removeEventListener(FAIL_EVENT, cb);
+    window.removeEventListener(VIEW_EVENT, cb);
   };
 };
 const has = (name: string) => () => document.documentElement.classList.contains(name);
@@ -47,7 +53,8 @@ export default function ViewControls({ t, labelled = false }: { t: Copy["control
   const paused = useSyncExternalStore(subscribe, has("motion-paused"), never);
   const cine = useSyncExternalStore(subscribe, has("cine"), never);
   const canFilm = useSyncExternalStore(subscribe, has("can-film"), never);
-  if (!cine && !canFilm) return null;
+  const choosing = useSyncExternalStore(subscribe, has("choosing"), never);
+  if (choosing || (!cine && !canFilm)) return null;
   const motion = paused ? t.play : t.pause;
   const view = cine ? t.still : t.film;
   return (

@@ -104,6 +104,8 @@ function buildRoom(lib: Library, arabic: boolean) {
   const f = 0.07;
   kit.boxes(
     [
+      // the threshold: the wall is thick, so the floor needs a piece of its own here
+      { min: [E.x0, -0.1, z1], max: [E.x1, 0.006, z1 + 0.43] },
       { min: [E.x0 - f, 0, z1 - 0.04], max: [E.x0, E.h + f, z1 + 0.44] },
       { min: [E.x1, 0, z1 - 0.04], max: [E.x1 + f, E.h + f, z1 + 0.44] },
       { min: [E.x0 - f, E.h, z1 - 0.04], max: [E.x1 + f, E.h + f, z1 + 0.44] },
@@ -171,7 +173,7 @@ export default function Room({ lib, arabic }: { lib: Library; arabic: boolean })
   }, [built, gl]);
   const L = cameraTrack().labels;
   useFrame(() => {
-    if (built.kit.show(world.glass > 0.001 && world.time < L.LANE_WALK)) built.update();
+    if (built.kit.show(world.wall > 0.001 && world.time < L.DOORWAY)) built.update();
   });
   return <primitive object={built.kit.root} />;
 }

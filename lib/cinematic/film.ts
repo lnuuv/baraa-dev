@@ -96,7 +96,7 @@ export function filmScene(reel: HTMLElement) {
   // the state the film starts from (also what a reload mid-film rebuilds from)
   Object.assign(world, {
     time: 0, progress: 0, exposure: 1, lights: 0, p1: 0.4, p2: 0.4, p3: 0.4, cue1: 0, cue2: 0, cue3: 0, back: 0, reveal: 0, name: 0, spot: 0,
-    shatter: 0, glass: 0, hall: 0, reading: 0, read: 0, model: 0, exitLight: 0, exitDoor: 0, lane: 0, backDoor: 0,
+    sand: 0, wall: 0, rubble: 0, hall: 0, reading: 0, read: 0, model: 0, exitLight: 0, exitDoor: 0, lane: 0, backDoor: 0,
   });
 
   const tl = gsap.timeline({ paused: true, defaults: { ease: "none" } });
@@ -107,55 +107,60 @@ export function filmScene(reel: HTMLElement) {
   const ramp = (prop: keyof typeof world, from: number, to: number, a: number, b: number, ease = "sine.inOut") =>
     tl.fromTo(world, { [prop]: from }, { [prop]: to, duration: Math.max(0.01, b - a), ease, immediateRender: false }, a);
 
-  ramp("lights", 0, 1, L.ROOM_REVEAL + 0.55, L.CORRIDOR_ENTER, "power1.inOut");
+  ramp("lights", 0, 1, L.ROOM_REVEAL + 0.6, L.CORRIDOR_ENTER, "power1.inOut");
 
-  // the far end: a glow behind frosted glass, and somebody in front of it
-  ramp("back", 0, 0.6, L.CORRIDOR_TURN - 0.6, L.CORRIDOR_ENTER);
-  ramp("back", 0.6, 1, L.CORRIDOR_ENTER + 0.4, L.CHARACTER_GLIMPSE);
-  ramp("back", 1, 0.6, L.CHARACTER_GLIMPSE + hold("CHARACTER_GLIMPSE"), L.CORRIDOR_WALK);
-  ramp("back", 0.6, 0.34, L.CHARACTER_REVEAL - 1.0, L.CHARACTER_REVEAL + 0.2);
-  ramp("back", 0.34, 0.8, L.CHARACTER_SHATTER - 0.3, L.GLASS_BREAK);
+  // the far end: a wall washed with light, and somebody in front of it
+  ramp("back", 0, 0.7, L.CORRIDOR_TURN - 0.6, L.CORRIDOR_ENTER);
+  ramp("back", 0.7, 1, L.CORRIDOR_ENTER + 0.4, L.CHARACTER_GLIMPSE);
+  ramp("back", 1, 0.7, L.CHARACTER_GLIMPSE + hold("CHARACTER_GLIMPSE"), L.CORRIDOR_WALK);
+  ramp("back", 0.7, 0.45, L.CHARACTER_REVEAL - 1.6, L.CHARACTER_REVEAL + 0.2);
+  ramp("back", 0.45, 1, L.CHARACTER_SAND + hold("CHARACTER_SAND") * 0.6, L.WALL_BREAK);
 
-  // each window calls while the camera walks toward it, brightens, and rests again once passed
+  // before each window, inside the corridor, a warning light flashes while the camera walks up to it.
+  // It is out before the camera turns, and stays out
   const windows = [
-    { n: 1, id: "MARJ", from: L.CORRIDOR_ENTER },
-    { n: 2, id: "AGENCY", from: L.MARJ_RETURN },
-    { n: 3, id: "YOURS", from: L.AGENCY_RETURN },
+    { n: 1, id: "MARJ", from: L.CORRIDOR_WALK + hold("CORRIDOR_WALK") },
+    { n: 2, id: "AGENCY", from: L.MARJ_RESUME + hold("MARJ_RESUME") },
+    { n: 3, id: "YOURS", from: L.AGENCY_RESUME + hold("AGENCY_RESUME") },
   ] as const;
   for (const w of windows) {
+    const arrive = L[`${w.id}_ARRIVE`];
     const turn = L[`${w.id}_TURN`];
-    const focus = L[`${w.id}_FOCUS`];
-    const resume = L[`${w.id}_RESUME`];
+    const back = L[`${w.id}_RETURN`];
     const p = `p${w.n}` as "p1" | "p2" | "p3";
     const cue = `cue${w.n}` as "cue1" | "cue2" | "cue3";
-    ramp(cue, 0, 1, w.from, turn - 0.5);
-    ramp(cue, 1, 0.3, turn + 0.1, focus - 0.2);
-    ramp(cue, 0.3, 0, resume - 0.6, resume + 0.8);
-    ramp(p, 0.4, 1, turn - 1.3, focus - 0.3);
-    ramp(p, 1, 0.4, resume - 0.3, resume + 1);
+    const walk = arrive - w.from;
+    ramp(cue, 0, 1, w.from + walk * 0.3, w.from + walk * 0.42);
+    ramp(cue, 1, 0, arrive - 0.05, arrive + 0.35);
+    ramp(p, 0.4, 1, arrive - 0.4, turn + 0.6);
+    ramp(p, 1, 0.4, back + 0.3, L[`${w.id}_RESUME`]);
   }
 
-  // the light reaches him; he is there for a while; he turns to glass; the wall behind him opens
-  ramp("reveal", 0, 1, L.CHARACTER_REVEAL - 1.1, L.CHARACTER_REVEAL + 0.15);
-  ramp("name", 0, 1, L.CHARACTER_REVEAL - 0.5, L.CHARACTER_REVEAL + 0.4, "power2.out");
-  ramp("spot", 0, 1, L.CHARACTER_REVEAL + 0.1, L.CHARACTER_PORTRAIT - 0.3);
+  // the light reaches him; he is there for a while; he runs away like sand
+  ramp("reveal", 0, 1, L.CHARACTER_REVEAL - 1.7, L.CHARACTER_REVEAL + 0.1);
+  ramp("name", 0, 1, L.CHARACTER_REVEAL - 0.8, L.CHARACTER_REVEAL + 0.4, "power2.out");
+  ramp("spot", 0, 1, L.CHARACTER_REVEAL + 0.1, L.CHARACTER_PORTRAIT - 0.6);
   const portraitEnd = L.CHARACTER_PORTRAIT + hold("CHARACTER_PORTRAIT");
-  // the name steps back for the portrait and returns when the glass is all there is to look at
-  ramp("name", 1, 0, L.CHARACTER_PORTRAIT - 1.0, L.CHARACTER_PORTRAIT - 0.3);
-  ramp("name", 0, 1, portraitEnd + 0.4, L.CHARACTER_SHATTER, "power2.out");
-  ramp("spot", 1, 0, portraitEnd - 0.1, portraitEnd + 0.6);
-  ramp("shatter", 0, 1, portraitEnd - 0.15, L.GLASS_BREAK + 0.15, "none");
-  ramp("glass", 0, 1, L.CHARACTER_SHATTER + 0.2, L.ROOM_ENTER + 0.1, "none");
-  ramp("hall", 0, 1, L.CHARACTER_SHATTER, L.ROOM_READ);
+  // the name steps back for the portrait and is there again when he is not
+  ramp("name", 1, 0.25, L.CHARACTER_PORTRAIT - 1.4, L.CHARACTER_PORTRAIT - 0.5);
+  ramp("name", 0.25, 1, portraitEnd + 0.5, L.CHARACTER_SAND, "power2.out");
+  ramp("spot", 1, 0, portraitEnd, portraitEnd + 0.9);
+  ramp("sand", 0, 1, L.CHARACTER_SAND - 0.25, L.CHARACTER_SAND + hold("CHARACTER_SAND"), "none");
+
+  // the wall: one crack, another, a third … then it goes over
+  const fallEnd = L.WALL_BREAK + hold("WALL_BREAK");
+  ramp("wall", 0, 1, L.WALL_BREAK - 0.35, fallEnd, "none");
+  ramp("name", 1, 0, L.WALL_BREAK + hold("WALL_BREAK") * 0.5, L.WALL_BREAK + hold("WALL_BREAK") * 0.66);
+  ramp("rubble", 0, 1, fallEnd - 0.7, L.ROOM_ENTER - 0.5, "none");
+  ramp("hall", 0, 1, L.WALL_BREAK + hold("WALL_BREAK") * 0.45, L.ROOM_READ);
 
   // the room: still while the writing is read, then the light finds the door
   ramp("reading", 0, 1, READ - 0.3, READ);
   ramp("reading", 1, 0, READ_END, READ_END + 0.3);
   ramp("exitLight", 0, 1, READ_END - 0.3, L.DOOR_TURN);
-  ramp("exitDoor", 0, 1, L.DOOR_TURN + hold("DOOR_TURN") * 0.55, L.DOOR_PASS - 0.25, "power2.inOut");
-  ramp("lane", 0, 1, L.DOOR_TURN - 0.2, L.DOOR_TURN + 0.8);
-  ramp("backDoor", 0, 1, L.LANE_END - 0.5, L.STUDIO_BACK - 0.02, "power2.inOut");
-  ramp("lights", 1, 0, L.LANE_WALK, L.LANE_END);
+  // the corridor goes dark again while nobody is looking, as it was at the beginning
+  ramp("lights", 1, 0, READ + 1, READ + 2);
+  ramp("exitDoor", 0, 1, L.DOOR_FACE - 0.7, L.DOOR_FACE + hold("DOOR_FACE") * 0.9, "power2.inOut");
 
   /* ------------------------------------------------------------ the overlays */
   // opacity only (never visibility): hidden overlays stay in the accessibility tree and reachable by
@@ -189,12 +194,12 @@ export function filmScene(reel: HTMLElement) {
   show("[data-beat='developer']", L.CHARACTER_REVEAL - 0.1, L.CHARACTER_REVEAL + 0.35);
   hide("[data-beat='developer']", portraitEnd - 0.05, portraitEnd + 0.4);
   show("[data-beat='door']", L.DOOR_TURN - 0.5, L.DOOR_TURN);
-  hide("[data-beat='door']", L.DOOR_TURN + hold("DOOR_TURN") * 0.8, L.DOOR_TURN + hold("DOOR_TURN") + 0.35);
+  hide("[data-beat='door']", L.DOOR_TURN + hold("DOOR_TURN") * 0.8, L.DOOR_TURN + hold("DOOR_TURN") + 0.5);
   // home again: the same frame, the same title
   show("[data-beat='city']", L.HOME - 0.55, L.HOME, 0);
 
   const hint = q(".dev-hint");
-  if (hint) tl.fromTo(hint, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5, immediateRender: false }, L.CHARACTER_PORTRAIT - 0.5);
+  if (hint) tl.fromTo(hint, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5, immediateRender: false }, L.CHARACTER_PORTRAIT - 0.6);
 
   // the studio statement lights word by word as the room is revealed
   const splits: SplitText[] = [];
@@ -216,7 +221,7 @@ export function filmScene(reel: HTMLElement) {
 
   const skip = q("[data-reel-skip]");
   if (skip) {
-    tl.to(skip, { autoAlpha: 0, duration: 0.4, immediateRender: false }, L.GLASS_BREAK);
+    tl.to(skip, { autoAlpha: 0, duration: 0.4, immediateRender: false }, L.WALL_BREAK);
     // (it stays away on the walk home: there is nothing left to skip)
   }
 
@@ -232,7 +237,7 @@ export function filmScene(reel: HTMLElement) {
 
   const layout = () => {
     const vh = window.innerHeight;
-    const perUnit = Number(getComputedStyle(reel).getPropertyValue("--unit-vh")) || 26;
+    const perUnit = Number(getComputedStyle(reel).getPropertyValue("--unit-vh")) || 44;
     unit = (vh * perUnit) / 100;
     wall = column ? buildWallTrack(column, layer?.clientHeight || vh) : null;
     readPx = Math.max(vh, wall?.length ?? READ_UNITS * unit);

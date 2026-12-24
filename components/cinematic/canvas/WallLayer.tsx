@@ -40,7 +40,7 @@ export default function WallLayer() {
     const el = layer.current;
     if (!el) return;
     const t = world.time;
-    if (t < L.ROOM_ENTER - 0.2 || t > L.DOOR_PASS) return dress(el, "none", 0, false);
+    if (t < L.ROOM_ENTER - 0.2 || t > L.DOOR_FACE) return dress(el, "none", 0, false);
     if (world.reading > 0.999) return dress(el, "none", 1, true);
     camera.updateMatrixWorld();
     const m = wallMatrix(camera as THREE.PerspectiveCamera, vp, size.width, size.height);

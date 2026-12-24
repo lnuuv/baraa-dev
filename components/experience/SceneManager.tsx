@@ -3,15 +3,14 @@ import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
-import { cityIntro, headerBehaviour, registerMotion, revealBlock, revealEyebrow, revealLines, type MotionContext } from "@/lib/animations/timelines";
+import { cityIntro, headerBehaviour, registerMotion, revealBlock, revealEyebrow, revealLines, revealStill, type MotionContext } from "@/lib/animations/timelines";
 import { filmRange, filmScene, filmScrollFor, wallScrollFor } from "@/lib/cinematic/film";
 import { BEAT_ANCHOR } from "@/lib/cinematic/shots";
 import { getLenis, setLenis } from "@/lib/scroll";
+import { isCine as cine, whenChosen } from "@/lib/view";
 import { FAIL_EVENT, REVEAL_EVENT, world } from "@/lib/world";
 
 gsap.registerPlugin(useGSAP);
-
-const cine = () => document.documentElement.classList.contains("cine");
 
 /** Where a link to `#id` should land: an in-film anchor, or an ordinary element under the header. */
 function targetFor(id: string): number | null {
@@ -70,7 +69,7 @@ function closeLoop() {
   }
 }
 
-/** Walks home: out through the door, along the lane and back to the window. */
+/** Walks home: through the door, which opens into the studio, and up to the window. */
 function walkHome() {
   const range = filmRange();
   const lenis = getLenis();
@@ -227,7 +226,9 @@ export default function SceneManager({ ar }: { ar: boolean }) {
             const lenis = new Lenis({
               autoRaf: false,
               anchors: false,
-              lerp: 0.085,
+              // a slow, heavy camera: one notch of the wheel is about one step along the corridor
+              lerp: 0.06,
+              wheelMultiplier: 0.75,
               prevent: (node) => Boolean(node.closest?.("dialog, [data-lenis-prevent]")),
             });
             lenis.on("scroll", ScrollTrigger.update);
@@ -278,7 +279,8 @@ export default function SceneManager({ ar }: { ar: boolean }) {
           if (!reduce && !film) {
             document.querySelectorAll<HTMLElement>("[data-eyebrow]").forEach((el) => revealEyebrow(el, ctx));
             document.querySelectorAll<HTMLElement>("[data-lines]").forEach((el) => revealLines(el));
-            document.querySelectorAll<HTMLElement>("[data-reveal]").forEach((el) => revealBlock(el));
+            document.querySelectorAll<HTMLElement>("[data-reveal], .case-panel, .wall-service, .wall-step, .wall-groups > div").forEach((el) => revealBlock(el));
+            document.querySelectorAll<HTMLElement>("[data-still]").forEach((el) => revealStill(el));
           }
 
           ScrollTrigger.refresh();
@@ -303,8 +305,8 @@ export default function SceneManager({ ar }: { ar: boolean }) {
     window.addEventListener(FAIL_EVENT, onFail);
     cleanups.push(() => window.removeEventListener(FAIL_EVENT, onFail));
 
-    // line splitting and the wall must measure the real fonts
-    document.fonts.ready.then(build);
+    // line splitting and the wall must measure the real fonts, in the version the visitor chose
+    cleanups.push(whenChosen(() => void document.fonts.ready.then(build)));
     on("load", () => ScrollTrigger.refresh());
 
     return () => {

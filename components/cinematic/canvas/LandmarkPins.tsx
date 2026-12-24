@@ -19,7 +19,7 @@ function place(el: HTMLElement, x: number, y: number, visible: boolean) {
  */
 export default function LandmarkPins() {
   const pins = useRef<{ el: HTMLElement; at: [number, number, number] }[]>([]);
-  const until = cameraTrack().labels.ROOM_REVEAL ?? 4;
+  const { ROOM_REVEAL: until, STUDIO_CROSS: back } = cameraTrack().labels;
 
   useEffect(() => {
     const els = Array.from(document.querySelectorAll<HTMLElement>("[data-pin]"));
@@ -31,7 +31,7 @@ export default function LandmarkPins() {
   }, []);
 
   useFrame(({ camera, size }) => {
-    if (world.time > until) return;
+    if (world.time > until && world.time < back) return;
     for (const p of pins.current) {
       v.set(...p.at).project(camera);
       const visible = v.z < 1 && Math.abs(v.x) < 0.96 && v.y < 0.9 && v.y > -0.8;

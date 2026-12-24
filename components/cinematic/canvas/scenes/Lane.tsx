@@ -27,6 +27,8 @@ function poolTexture() {
 }
 
 /**
+ * Resting for now (LANE_OPEN in lib/cinematic/layout.ts): the film goes home through the exit door.
+ *
  * The way home: a paved garden lane along the back of the corridor just walked. Its long concrete wall
  * is on the right with a line of low lamps, a limestone garden wall and cypresses on the left, the
  * night sky above. It ends at the studio's back door.
@@ -138,7 +140,7 @@ export default function Lane({ lib, tier }: { lib: Library; tier: Tier }) {
   useEffect(() => () => built.kit.dispose(), [built]);
   const L = cameraTrack().labels;
   useFrame(() => {
-    if (built.kit.show(world.exitDoor > 0.001 && world.time < L.STUDIO_CROSS)) built.update();
+    if (built.kit.show(world.exitDoor > 0.001 && world.time < L.DOORWAY)) built.update();
   });
   return <primitive object={built.kit.root} />;
 }

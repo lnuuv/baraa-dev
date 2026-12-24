@@ -18,7 +18,7 @@ export default function Sky() {
       fog: false,
     });
     const s = new THREE.Mesh(new THREE.SphereGeometry(8000, 48, 24), m);
-    s.renderOrder = -10;
+    s.renderOrder = 10; // after everything solid, so that it is only painted where it is seen
     s.frustumCulled = false;
     return s;
   }, []);

@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "bake:figure": "node scripts/bake-figure.mjs",
+    "stills": "node scripts/film/stills.mjs",
     "capture": "node scripts/capture.mjs"
   },
   "license": "ISC",
